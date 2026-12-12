@@ -1,0 +1,201 @@
+{
+  "skills": {
+    "engineering-mode": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "e6b5f7840e2dd29f5003fee9c385a278c45f05ea65d9d73bac2e49628767ac37",
+      "skillPath": "skills/engineering-mode/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "find-feature-envy": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "984ee40a0dff6542a7465d1486aa9537e9b32b757ac737358c2a5afa2f2e8d89",
+      "skillPath": "skills/find-feature-envy/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "find-nested-branches": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "4a13acb86e56a113f294a71e2ca3999ad90f2d4efb5aee0f93bd256d614e4041",
+      "skillPath": "skills/find-nested-branches/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "find-pass-through-functions": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "dfe620ab5a5789bee2bc0ba3dee9c7b6a21f68013bd43d013a54c4b203fca732",
+      "skillPath": "skills/find-pass-through-functions/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "find-swallowed-errors": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "21d925ed2885f758830666e0a45824aeb33831554cf32f331e4871efa18688ef",
+      "skillPath": "skills/find-swallowed-errors/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "find-tautological-assertions": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "c2ecf24d107c1f515ccbc5c6166fcc218ba5feef6954291ccf8cb57b66d18b98",
+      "skillPath": "skills/find-tautological-assertions/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "find-train-wrecks": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "8bb6956596b674dbcc6ef64e7a28c21dc13d8ec968c3628e8a77504386054ea9",
+      "skillPath": "skills/find-train-wrecks/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "principle-attack-the-premise": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "2c126ad891dfa8c1002d12c9b17b906dd9b93a861579486c50e813e9949f9ade",
+      "skillPath": "skills/principle-attack-the-premise/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "principle-avoid-complexity": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "08c858b77501b4071a0945409f68d437887f8bbd01f1cbcbce38994c9866e0cf",
+      "skillPath": "skills/principle-avoid-complexity/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "principle-dependency-inversion": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "fc1cb826f85186938241f21913984128974a553b59de1a73f37de06148f3dfdc",
+      "skillPath": "skills/principle-dependency-inversion/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "principle-domain-types-over-primitives": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "8245827db8c3887cd01a3d29855d850514dacfb4d23d7d024bad9c1d3b659765",
+      "skillPath": "skills/principle-domain-types-over-primitives/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "principle-fix-root-causes": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "63cc09c253aa353e9eedc644f4fdcdf6626a8093dbbe859ceffbd0158b48218e",
+      "skillPath": "skills/principle-fix-root-causes/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "principle-flat-methods": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "771fbd0db8002b7df31d23ab40db0740b2fdce1cea3687de9ac4d9c8f5604092",
+      "skillPath": "skills/principle-flat-methods/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "principle-foundational-thinking": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "6cbe5189bbe749710b4d36a3e81bf317dff0f747528e585fd1f3e8f5d5ead302",
+      "skillPath": "skills/principle-foundational-thinking/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "principle-hide-information": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "213fd9e6ae9d7b5781543d6de95c5f8474a593c720a161a63c067669a7f4acd8",
+      "skillPath": "skills/principle-hide-information/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "principle-interface-segregation": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "32a8a31f32b3c1b581462f3ef3dbae12b842ede48467b6de215d22abb63b029e",
+      "skillPath": "skills/principle-interface-segregation/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "principle-law-of-demeter": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "ffe35ce2c6d12456d35df61770c46b89ba91853c60bda7e17b55056627eb5647",
+      "skillPath": "skills/principle-law-of-demeter/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "principle-liskov-substitution": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "4e404dcca4b2e6d37d21e94630a010a94d378828e1fb58909d317388fe3dc3d0",
+      "skillPath": "skills/principle-liskov-substitution/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "principle-modules-should-be-deep": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "2fc7b7ab0ada156476255e05e635eae6ec6e630d168a3479719d8c40b2b3f167",
+      "skillPath": "skills/principle-modules-should-be-deep/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "principle-open-closed": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "441fe2d7a89e4e18f4224535288b43b5fafdb7ef08bbe0a6d38e124ca518ebb6",
+      "skillPath": "skills/principle-open-closed/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "principle-prove-it-works": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "c41d7294ad3e82df30fab45a36bbf227c6ae82dca6eed82ba89cbfdd6e583f90",
+      "skillPath": "skills/principle-prove-it-works/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "principle-sequence-verifiable-units": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "995f86098483ce14e631ac1000287c1bfe3aaf8bfa908b3a36694acd4c3e0245",
+      "skillPath": "skills/principle-sequence-verifiable-units/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "principle-single-responsibility": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "61e6f194423a67005090aebec5a628154acfd0bacbe16521549da76f0ae3c9da",
+      "skillPath": "skills/principle-single-responsibility/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "principle-subtract-before-you-add": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "9378fb30d6a9d0c69e91c00e5c71d6127c22d537326bd5cf7b4085b63a777576",
+      "skillPath": "skills/principle-subtract-before-you-add/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "principle-tell-dont-ask": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "f20b73dc809b2702f243fe6b59ce1904f01aa5da06cb07c57a14bc5fb85d035d",
+      "skillPath": "skills/principle-tell-dont-ask/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "principle-test-behavior-not-implementation": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "72b7273a1c7704e0dccb7eac7041abfcc04dc3a89d6fcd73259640f01190ed37",
+      "skillPath": "skills/principle-test-behavior-not-implementation/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "principle-working-code-is-not-enough": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "4255e8bfe4ec98f9b83f11f37d23e8de75ab5af4b1afbf9b475558351c172b5e",
+      "skillPath": "skills/principle-working-code-is-not-enough/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    },
+    "tdd": {
+      "commit": "40b3474954c20546b32c76e6c767b224e6515c8a",
+      "computedHash": "5fcd23aeb1bef56ad825a26f4854a214154c61c57e00f895f421e5b2315e2225",
+      "skillPath": "skills/tdd/SKILL.md",
+      "source": "dmenezesgabriel/agent-harness",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
