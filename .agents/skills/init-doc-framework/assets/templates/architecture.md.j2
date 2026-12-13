@@ -1,0 +1,85 @@
+# {{ project }} — Architecture
+
+An [arc42](https://arc42.org/documentation/) description of the system.
+{% if split_arc42 %}
+Sections 5, 6, and 8/12 live in their own files under `architecture/` to keep each view concise and greppable.
+
+| Section | Where |
+| --- | --- |
+| 1–4, 7, 9–11 | this file |
+| 5 Building block view | [`architecture/building-blocks.md`](architecture/building-blocks.md) |
+| 6 Runtime view | [`architecture/runtime-views.md`](architecture/runtime-views.md) |
+| 8 Cross-cutting concepts, 12 Glossary | [`architecture/cross-cutting.md`](architecture/cross-cutting.md) |
+{% else %}
+Keep this in one file while small; split sections 5, 6, and 8/12 into `architecture/` once it grows past ~300 lines.
+{% endif %}
+## 1. Introduction and goals
+
+Summarize what the system does, its top 3–5 quality goals, stakeholders, and explicit out-of-scope items.
+
+### Quality goals
+
+| Goal | What it means here |
+| --- | --- |
+| **Correctness** | Behavior is proven by deterministic tests and real-app demos |
+
+### Out of scope
+
+List explicit non-goals so later slices do not drift.
+
+## 2. Constraints
+
+Technical, organizational, and convention constraints (link each binding constraint to an ADR).
+
+| Constraint | Source |
+| --- | --- |
+| Durable docs never cite ephemeral PRDs or gitignored reference checkouts | [ADR-0001]({{ adr_link }}/0001-split-durable-decisions-from-ephemeral-build-evidence.md) |
+
+## 3. Context and scope
+
+Business context (actors and external systems) and technical interfaces or protocols.
+
+## 4. Solution strategy
+
+Fundamental architectural choices mapping quality goals to concrete mechanisms.
+{% if not split_arc42 %}
+## 5. Building block view
+
+Top-level components, module boundaries, ports/adapters, and enforced dependency rules.
+
+## 6. Runtime view
+
+Key end-to-end flows: startup, primary write path, failure and recovery.
+{% endif %}
+## 7. Deployment view
+
+Runtime environment, packaging, and delivery targets (keep brief or omit for local-only libraries).
+{% if not split_arc42 %}
+## 8. Cross-cutting concepts
+
+Domain model, error handling, observability, testing strategy, security, and UX/a11y conventions.
+{% endif %}
+## 9. Architecture decisions
+
+Recorded as MADR 4.0 documents under [`adr/`]({{ adr_link }}/), starting with [ADR-0001]({{ adr_link }}/0001-split-durable-decisions-from-ephemeral-build-evidence.md).
+
+## 10. Quality requirements
+
+Measurable quality scenarios, latency/size budgets, and verification gates. Keep repo-specific test, lint, build, and doc-check commands here so clean sessions stay self-contained without requiring external agent files.
+
+| Gate | Command | Pass criteria |
+| --- | --- | --- |
+| Tests | `<test command>` | All suites pass |
+| Lint & types | `<lint/typecheck command>` | Zero errors |
+| Doc invariants | `python3 -I .agents/skills/find-doc-drift/scripts/find_doc_drift.py . --min-severity error` | Exit 0 |
+
+## 11. Risks and technical debt
+
+Known risks, deliberate deferrals, and tracked debt.
+{% if not split_arc42 %}
+## 12. Glossary
+
+| Term | Meaning |
+| --- | --- |
+| Slice | One user-visible vertical capability closed by a cold-start demo |
+{% endif -%}
