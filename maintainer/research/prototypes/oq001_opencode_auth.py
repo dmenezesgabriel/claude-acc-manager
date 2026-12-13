@@ -4,8 +4,9 @@
 Imports the host's already-expired opencode-go key under a scratch credential
 id/label, proves the previously active credential keeps `active: true`, then
 removes only the scratch credential via `auth logout` and proves the host is
-back to its original credential set. Prints ids, labels, active flags and HTTP
-status/error codes only — credential values stay inside this process.
+back to its original credential set. Prints ids, labels, active flags, HTTP
+status/error codes, response server headers and usage percentages only —
+credential values stay inside this process.
 
 Usage: python3 -I maintainer/research/prototypes/oq001_opencode_auth.py
 """
@@ -15,11 +16,25 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+from email.message import Message
 
 TARGET = "opencode-go"
 SCRATCH_ID = "cred_r2oq001"
 SCRATCH_LABEL = "r2-oq001-scratch"
 USAGE_URL = "https://opencode.ai/zen/go/v1/usage"
+
+
+def short_sha() -> str:
+    """Return the repo's short HEAD sha for the prototype's User-Agent."""
+    return subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+# opencode.ai sits behind Cloudflare, which answers HTTP 403 error 1010 to
+# urllib's default User-Agent before auth runs (orchestrator order 1,
+# 2026-12-13) — every request here must name the tool.
+USER_AGENT = f"harness-acc-manager-prototype/{short_sha()}"
 
 
 def run(args: list[str], stdin: str | None = None) -> subprocess.CompletedProcess[str]:
@@ -48,21 +63,44 @@ def public(credential: dict) -> dict:
     }
 
 
-def usage_status(key: str) -> tuple[int, str | None]:
-    """GET the Go usage endpoint; returns (HTTP status, error.code) — never the body."""
+def usage_status(key: str) -> dict:
+    """GET the Go usage endpoint; returns printable fields — never key or body."""
     request = urllib.request.Request(
-        USAGE_URL, headers={"Authorization": f"Bearer {key}", "Accept": "application/json"}
+        USAGE_URL,
+        headers={
+            "Authorization": f"Bearer {key}",
+            "Accept": "application/json",
+            "User-Agent": USER_AGENT,
+        },
     )
     try:
         with urllib.request.urlopen(request, timeout=15) as response:
-            return response.status, None
+            return usage_payload(response.status, response.headers, response.read())
     except urllib.error.HTTPError as error:
-        body = error.read().decode("utf-8", "replace")
-        try:
-            code = json.loads(body).get("error", {}).get("code")
-        except json.JSONDecodeError:
-            code = None
-        return error.code, code
+        return usage_payload(error.code, error.headers, error.read())
+
+
+def usage_payload(status: int, headers: Message | None, body: bytes) -> dict:
+    """Project a usage response to status, server header, error code and percents.
+
+    A Cloudflare block (e.g. error 1010) carries `{"type": ".../error-1010/"}`
+    and `server: cloudflare`; opencode's own errors carry `error.code` — the
+    caller distinguishes them from these fields.
+    """
+    try:
+        payload = json.loads(body)
+    except json.JSONDecodeError:
+        payload = {}
+    result = {"status": status, "server": headers.get("server") if headers else None}
+    error_code = (payload.get("error") or {}).get("code")
+    usage = payload.get("usage") or {}
+    if error_code:
+        result["code"] = error_code
+    elif not usage and isinstance(payload.get("type"), str):
+        result["code"] = payload["type"].rstrip("/").rsplit("/", 1)[-1]
+    if usage:
+        result["percent"] = {w: v.get("percent") for w, v in usage.items()}
+    return result
 
 
 def main() -> int:
@@ -72,9 +110,9 @@ def main() -> int:
     before = export(TARGET)
     print("before:", json.dumps([public(c) for c in before]))
     for credential in before:
-        status, code = usage_status(credential["value"]["key"])
-        print(f"  usage {credential['id']}: HTTP {status} code={code}")
-        credential["_status"] = status
+        result = usage_status(credential["value"]["key"])
+        print(f"  usage {credential['id']}: {result}")
+        credential["_status"] = result["status"]
     # The R1 session measured the inactive key as 401 api_key_expired; reuse the
     # real stored inactive key whatever its status, so the import roundtrip
     # exercises a vendor-shaped value, never a fabricated one.

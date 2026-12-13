@@ -7,8 +7,9 @@ versus `--standalone`, records the error shape when no service answers (a dead
 whether the active `opencode` Console OAuth access token is accepted by
 `GET /zen/go/v1/usage` the way `usage-limits.ts readGo` sends it
 (`Authorization: Bearer <access>` + `x-opencode-org-id` from provider.get).
-Prints ids, labels, value field names, exit codes, wall-ms and HTTP statuses
-only — tokens and keys never leave this process.
+Prints ids, labels, value field names, exit codes, wall-ms, HTTP statuses,
+response server headers and usage percentages only — tokens and keys never
+leave this process.
 
 Usage: python3 -I maintainer/research/prototypes/oq002_opencode_export.py
 """
@@ -19,11 +20,25 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from email.message import Message
 
 TARGETS = ("opencode-go", "opencode")
 DEAD_SERVER = "http://127.0.0.1:9"
 USAGE_URL = "https://opencode.ai/zen/go/v1/usage"
 RUNS = 3
+
+
+def short_sha() -> str:
+    """Return the repo's short HEAD sha for the prototype's User-Agent."""
+    return subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+# opencode.ai sits behind Cloudflare, which answers HTTP 403 error 1010 to
+# urllib's default User-Agent before auth runs (orchestrator order 1,
+# 2026-12-13) — every request here must name the tool.
+USER_AGENT = f"harness-acc-manager-prototype/{short_sha()}"
 
 
 def run(args: list[str], stdin: str | None = None) -> subprocess.CompletedProcess[str]:
@@ -55,19 +70,40 @@ def public(credential: dict) -> dict:
     }
 
 
-def usage_status(headers: dict[str, str]) -> tuple[int, str | None]:
-    """GET the Go usage endpoint; returns (HTTP status, error.code) — never the body."""
-    request = urllib.request.Request(USAGE_URL, headers={"Accept": "application/json", **headers})
+def usage_status(headers: dict[str, str]) -> dict:
+    """GET the Go usage endpoint; returns printable fields — never secrets."""
+    request = urllib.request.Request(
+        USAGE_URL,
+        headers={"Accept": "application/json", "User-Agent": USER_AGENT, **headers},
+    )
     try:
         with urllib.request.urlopen(request, timeout=15) as response:
-            return response.status, None
+            return usage_payload(response.status, response.headers, response.read())
     except urllib.error.HTTPError as error:
-        body = error.read().decode("utf-8", "replace")
-        try:
-            code = json.loads(body).get("error", {}).get("code")
-        except json.JSONDecodeError:
-            code = None
-        return error.code, code
+        return usage_payload(error.code, error.headers, error.read())
+
+
+def usage_payload(status: int, headers: Message | None, body: bytes) -> dict:
+    """Project a usage response to status, server header, error code and percents.
+
+    A Cloudflare block (e.g. error 1010) carries `{"type": ".../error-1010/"}`
+    and `server: cloudflare`; opencode's own errors carry `error.code` — the
+    caller distinguishes them from these fields.
+    """
+    try:
+        payload = json.loads(body)
+    except json.JSONDecodeError:
+        payload = {}
+    result = {"status": status, "server": headers.get("server") if headers else None}
+    error_code = (payload.get("error") or {}).get("code")
+    usage = payload.get("usage") or {}
+    if error_code:
+        result["code"] = error_code
+    elif not usage and isinstance(payload.get("type"), str):
+        result["code"] = payload["type"].rstrip("/").rsplit("/", 1)[-1]
+    if usage:
+        result["percent"] = {w: v.get("percent") for w, v in usage.items()}
+    return result
 
 
 def workspace_id() -> str:
@@ -118,8 +154,8 @@ def main() -> int:
     org = workspace_id()
     print(f"workspace id from provider.get: {org[:8]}…")
     for c in service["opencode-go"]:
-        status, code = usage_status({"Authorization": f"Bearer {c['value']['key']}"})
-        print(f"  go key {c['id']}: HTTP {status} code={code}")
+        result = usage_status({"Authorization": f"Bearer {c['value']['key']}"})
+        print(f"  go key {c['id']}: {result}")
 
     oauth = next((c for c in service["opencode"] if c["active"] and c["value"].get("access")), None)
     steps.append(("an active opencode OAuth credential exists", oauth is not None, ""))
@@ -128,13 +164,13 @@ def main() -> int:
             "Authorization": f"Bearer {oauth['value']['access']}",
             "x-opencode-org-id": org,
         }
-        status, code = usage_status(headers)
-        print(f"  console oauth {oauth['id']}: HTTP {status} code={code}")
+        result = usage_status(headers)
+        print(f"  console oauth {oauth['id']}: {result}")
         steps.append(
             (
-                "console OAuth access token answered by /zen/go/v1/usage",
-                status < 500,
-                f"HTTP {status} code={code}",
+                "console OAuth access token returns usage meters",
+                result["status"] == 200 and "percent" in result,
+                f"HTTP {result['status']} code={result.get('code')}",
             )
         )
 
