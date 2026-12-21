@@ -2,6 +2,32 @@
 
 <!-- version list -->
 
+## v1.2.4 (2026-12-21)
+
+### Bug Fixes
+
+- **ci**: Bump pypa/gh-action-pypi-publish to v1.14.3 (GHSA-5xjx-3w67-w9x9)
+  ([#50](https://github.com/dmenezesgabriel/claude-acc-manager/pull/50),
+  [`64790ec`](https://github.com/dmenezesgabriel/claude-acc-manager/commit/64790ec40872f0921395d5be42659c27f2810ae3))
+
+### Continuous Integration
+
+- Adopt reusable-actions v0.1.2 and upgrade uv.lock dependencies
+  ([#50](https://github.com/dmenezesgabriel/claude-acc-manager/pull/50),
+  [`64790ec`](https://github.com/dmenezesgabriel/claude-acc-manager/commit/64790ec40872f0921395d5be42659c27f2810ae3))
+
+### Documentation
+
+- **repo**: Drop stale milestone tags; README installs from PyPI
+  ([`b1fc744`](https://github.com/dmenezesgabriel/claude-acc-manager/commit/b1fc7447c060c926a6255db4d64562077ecb8afc))
+
+- **repo**: Embed TUI screenshots in README
+  ([`5233d60`](https://github.com/dmenezesgabriel/claude-acc-manager/commit/5233d605bc837e02c56955fb66361f749931cc49))
+
+- **repo**: Tighten prose across site pages and ADRs
+  ([`a7ea9a1`](https://github.com/dmenezesgabriel/claude-acc-manager/commit/a7ea9a1a32856159e2f94e232b2eb6b53c81eaf7))
+
+
 ## v1.2.3 (2026-10-14)
 
 ### Bug Fixes
