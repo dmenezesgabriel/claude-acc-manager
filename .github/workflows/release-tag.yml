@@ -22,7 +22,7 @@ jobs:
       startsWith(github.event.pull_request.head.ref, 'release/')
     permissions:
       contents: read
-    uses: dmenezesgabriel/reusable-actions/.github/workflows/release-tag.yml@e7848639730b48aae6d1cd2eb0b642aa8a2eee95 # v0.1.2
+    uses: dmenezesgabriel/reusable-actions/.github/workflows/release-tag.yml@bf6118f25ae70ed93ab9719a26fbd9018d9b6767 # v0.2.0
     with:
       app_client_id: ${{ vars.CAM_RELEASE_CLIENT_ID }}
     secrets:
