@@ -79,11 +79,12 @@ jobs:
           # would misjudge the last release.
           fetch-depth: 0
 
-      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      - uses: dmenezesgabriel/reusable-actions/actions/setup-uv@bf6118f25ae70ed93ab9719a26fbd9018d9b6767 # v0.2.0
         if: steps.preflight.outputs.configured == 'true'
         with:
-          version: "0.11.8"
-          checksum: "56dd1b66701ecb62fe896abb919444e4b83c5e8645cca953e6ddd496ff8a0feb"
+          # This job only needs the uv binary (`uv run semantic-release`
+          # resolves its own env), so skip the sync the composite does by default.
+          sync: "false"
 
       - name: Rebuild release/next with the next version's release commit
         id: cut
