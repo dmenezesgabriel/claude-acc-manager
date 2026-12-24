@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import cast
 
 from slice_orient import (
+    CONFIG_FILE_NAME,
     build_adr_index,
     build_orientation,
     discover_layout,
@@ -115,11 +116,13 @@ class WhenOrientingSession(unittest.TestCase):
         long_summary = "x" * 300
         md = (
             f"| ID | Capability | State |\n| --- | --- | --- |\n| SL-001 | {long_summary} | open |\n\n"
-            "| Milestone | Capability | State |\n| --- | --- | --- |\n| Classes and skills | Seven classes | open |\n"
+            "| Milestone | Capability | State |\n| --- | --- | --- |\n| Classes and skills | Seven classes | open |\n\n"
+            "| Slice | Capability | State |\n| --- | --- | --- |\n| SL-002 | Vertical slice | open |\n"
         )
         items = parse_backlog_items(md)
-        self.assertEqual(len(items), 2)
+        self.assertEqual(len(items), 3)
         self.assertEqual(items[1].item_id, "Classes and skills")
+        self.assertEqual(items[2].item_id, "SL-002")
         self.assertTrue(items[0].summary.endswith("..."))
         self.assertLessEqual(len(items[0].summary), 240)
 
@@ -132,20 +135,33 @@ class WhenOrientingSession(unittest.TestCase):
             self.assertTrue(any("No row carries" in str(w) for w in warnings))
             self.assertTrue(any("exceed 100 bytes" in str(w) for w in warnings))
 
+    def test_row_shorter_than_header_keeps_its_id_with_an_empty_summary(self) -> None:
+        # Regression (ADR-0002): rows lacking only the summary cell were dropped, while find-doc-drift kept them.
+        md = "| Status | # | Slice |\n| --- | --- | --- |\n| open ← next | SL-001 |\n| shipped | SL-002 | Named |\n"
+        items = parse_backlog_items(md)
+        self.assertEqual([(i.item_id, i.summary, i.state, i.is_next) for i in items], [
+            ("SL-001", "", "open ← next", True),
+            ("SL-002", "Named", "shipped", False),
+        ])
+
+    def test_config_file_name_is_the_documented_public_contract(self) -> None:
+        # Pinned literal: other tests import the constant, so only this one catches a wrong value.
+        self.assertEqual(CONFIG_FILE_NAME, ".engineering-kit.json")
+
     def test_config_overrides_and_errors(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _write(root, "custom/bl.md", "| ID | State |\n| --- | --- |\n| SL-1 | open ← next |\n")
-            _write(root, ".agent-harness.json", json.dumps({"docs": {"backlog": "custom/bl.md", "research_dirs": ["refs"]}}))
+            _write(root, CONFIG_FILE_NAME, json.dumps({"docs": {"backlog": "custom/bl.md", "research_dirs": ["refs"]}}))
             (root / "refs").mkdir()
             layout = discover_layout(root)
             self.assertEqual(layout.backlog, root / "custom/bl.md")
             self.assertEqual(layout.research_dirs, (root / "refs",))
 
-            _write(root, ".agent-harness.json", json.dumps("bad"))
+            _write(root, CONFIG_FILE_NAME, json.dumps("bad"))
             with self.assertRaises(ValueError):
                 discover_layout(root)
-            _write(root, ".agent-harness.json", json.dumps({"docs": []}))
+            _write(root, CONFIG_FILE_NAME, json.dumps({"docs": []}))
             with self.assertRaises(ValueError):
                 discover_layout(root)
 

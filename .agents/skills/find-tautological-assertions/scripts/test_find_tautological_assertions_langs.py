@@ -38,11 +38,7 @@ class WhenParsingTypeScript(unittest.TestCase):
 
     def test_assert_namespace_equal_is_flagged(self) -> None:
         # arrange
-        for source in (
-            b"assert.equal(x, x)",
-            b"assert.strictEqual(x, x)",
-            b"assert.deepEqual(x, x)",
-        ):
+        for source in (b"assert.equal(x, x)", b"assert.strictEqual(x, x)", b"assert.deepEqual(x, x)"):
             # act / assert
             self.assertEqual(tautologies(source, "typescript"), [("<module>", "same-operands")])
 
@@ -153,10 +149,7 @@ class WhenLocatingFindings(unittest.TestCase):
 class WhenTreeSitterIsMissing(unittest.TestCase):
     def test_import_error_raises_missing_tree_sitter(self) -> None:
         # arrange
-        with (
-            mock.patch.dict(sys.modules, {"tree_sitter_language_pack": None}),
-            self.assertRaises(MissingTreeSitter),
-        ):
+        with mock.patch.dict(sys.modules, {"tree_sitter_language_pack": None}), self.assertRaises(MissingTreeSitter):
             find_tautologies_tree(b"x", "m.ts", "typescript")
 
     def test_main_returns_exit_code_2(self) -> None:
@@ -165,11 +158,8 @@ class WhenTreeSitterIsMissing(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "m.ts").write_text("const x = 1")
             # act
-            with (
-                mock.patch.dict(sys.modules, {"tree_sitter_language_pack": None}),
-                contextlib.redirect_stdout(io.StringIO()),
-                contextlib.redirect_stderr(err),
-            ):
+            with mock.patch.dict(sys.modules, {"tree_sitter_language_pack": None}), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
                 code = main([tmp])
         # assert
         self.assertEqual(code, 2)

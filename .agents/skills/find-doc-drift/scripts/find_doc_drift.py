@@ -3,7 +3,7 @@
 
 Auto-discovers common repository layouts (`docs/` or `maintainer/`, `slices/` or `prd/`,
 `adr/`, `architecture.md`, `research_repo/` or `research_repos/`) with optional overrides
-in `.agent-harness.json`. Reports one JSON finding per line on stdout; errors go to stderr.
+in `.engineering-kit.json`. Reports one JSON finding per line on stdout; errors go to stderr.
 Exit 0 = clean at or above `--min-severity`, 1 = findings reported, 2 = bad input.
 
 Stdlib only (Python 3.11+). Reads files and optional read-only git metadata; never mutates.
@@ -26,6 +26,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import cast
 
+# Single source of truth for the doc-layout config name; slice_orient.py keeps its own copy (skills stay standalone).
+CONFIG_FILE_NAME = ".engineering-kit.json"
 _VALID_STATUSES = frozenset({"proposed", "accepted", "deprecated", "rejected", "superseded"})
 _SEVERITY_RANK = {"warning": 0, "error": 1}
 
@@ -104,7 +106,7 @@ def _first_existing(root: Path, candidates: Sequence[str], *, expect_dir: bool) 
 
 
 def _load_config(root: Path) -> dict[str, object]:
-    config_path = root / ".agent-harness.json"
+    config_path = root / CONFIG_FILE_NAME
     if not config_path.is_file():
         return {}
     raw: object = json.loads(config_path.read_text(encoding="utf-8"))
@@ -135,7 +137,7 @@ def _configured_list(cfg: dict[str, object], key: str, default: tuple[str, ...])
 
 
 def discover_layout(root: Path, *, research_root: Path | None = None) -> RepoLayout:
-    """Auto-discover doc framework paths under `root`, honoring `.agent-harness.json` overrides."""
+    """Auto-discover doc framework paths under `root`, honoring `.engineering-kit.json` overrides."""
     cfg = _load_config(root)
     ref_base = research_root or root
     backlog = _configured_path(root, cfg, "backlog") or _first_existing(
@@ -205,7 +207,7 @@ def _header_indices(cells: Sequence[str]) -> tuple[int, int, bool] | None:
     is_milestone_table = False
     for idx, raw in enumerate(cells):
         name = raw.strip("`* ").lower()
-        if name in {"id", "#", "milestone"} and id_col is None:
+        if name in {"id", "#", "milestone", "slice"} and id_col is None:
             id_col = idx
             is_milestone_table = name == "milestone"
         if name in {"state", "status"} and state_col is None:
@@ -315,7 +317,7 @@ def _check_staged_ship_history(layout: RepoLayout) -> list[Finding]:
                 severity="error",
                 code="backlog.shipped_without_prd_history",
                 message=f"{row.item_id} marked shipped with no {prd_rel}/{row.item_id}-*.md in git history",
-                fix=f"Commit the slice PRD before shipping {row.item_id}, or exempt its prefix in .agent-harness.json",
+                fix=f"Commit the slice PRD before shipping {row.item_id}, or exempt its prefix in {CONFIG_FILE_NAME}",
             ))
     return findings
 
@@ -972,12 +974,12 @@ def _rev_archive_pathspecs(root: Path, rev: str, *, scope: str) -> list[str]:
     if tree_listing is None:
         raise ValueError(f"{root}: unknown git revision {rev!r}")
     top_entries = set(tree_listing.splitlines())
-    base_candidates = {"docs", "maintainer", ".agent-harness.json"}
+    base_candidates = {"docs", "maintainer", CONFIG_FILE_NAME}
     if scope in {"all", "code"}:
         base_candidates.update({"src", "app", "lib"})
     root_markdown = {entry for entry in top_entries if entry.endswith(".md")}
     wanted: set[str] = (top_entries & base_candidates) | root_markdown
-    cfg_raw = _git_output(root, "show", f"{rev}:.agent-harness.json") if ".agent-harness.json" in top_entries else None
+    cfg_raw = _git_output(root, "show", f"{rev}:{CONFIG_FILE_NAME}") if CONFIG_FILE_NAME in top_entries else None
     wanted.update(_configured_top_dirs(cfg_raw, top_entries))
     if not wanted:
         raise FileNotFoundError(f"{root}@{rev}: no docs/ or maintainer/ tree found")

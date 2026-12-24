@@ -143,7 +143,7 @@ class WhenScaffoldingRepository(unittest.TestCase):
                 self.assertIsNotNone(arch_rel)
                 arch_text = (root / arch_rel).read_text(encoding="utf-8")
                 self.assertIn("## 10. Quality requirements", arch_text)
-                self.assertIn("find_doc_drift.py", arch_text)
+                self.assertIn("ekit drift", arch_text)
 
 
 @unittest.skipUnless(_HAS_JINJA2, "jinja2 not installed; run tests via uv")

@@ -234,10 +234,8 @@ class WhenTreeSitterPackageIsMissing(unittest.TestCase):
         source = b"function f(){}"
 
         # act / assert
-        with (
-            mock.patch.dict(sys.modules, {"tree_sitter_language_pack": None}),
-            self.assertRaisesRegex(MissingTreeSitter, "tree-sitter-language-pack") as raised,
-        ):
+        with mock.patch.dict(sys.modules, {"tree_sitter_language_pack": None}), \
+                self.assertRaisesRegex(MissingTreeSitter, "tree-sitter-language-pack") as raised:
             find_pass_throughs_tree(source, "m.ts", "typescript")
         self.assertIn("PEP 723", str(raised.exception))
         self.assertNotIn("XX", str(raised.exception))
@@ -249,10 +247,8 @@ class WhenTreeSitterPackageIsMissing(unittest.TestCase):
             Path(tmp, "a.ts").write_text("const x = 1;")
 
             # act
-            with (
-                mock.patch.dict(sys.modules, {"tree_sitter_language_pack": None}),
-                contextlib.redirect_stderr(stderr),
-            ):
+            with mock.patch.dict(sys.modules, {"tree_sitter_language_pack": None}), \
+                    contextlib.redirect_stderr(stderr):
                 exit_code = main([tmp])
 
         # assert
@@ -274,7 +270,6 @@ class WhenSourceFailsToParse(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
-
 class WhenDecodingNodeText(unittest.TestCase):
     def test_node_without_text_decodes_to_empty(self) -> None:
         # arrange
@@ -289,8 +284,6 @@ class WhenDecodingNodeText(unittest.TestCase):
         node.text = b"const"
         # act / assert
         self.assertEqual(node_text(node), "const")
-
-
 class WhenNamingAnonymousFunctions(unittest.TestCase):
     def test_declarator_arrow_reports_variable_name(self) -> None:
         # arrange
@@ -328,7 +321,6 @@ class WhenReportingLineNumbers(unittest.TestCase):
         self.assertTrue(findings)
         self.assertEqual(findings[0].line, 2)
 
-
 class WhenNamingKotlinFunctions(unittest.TestCase):
     def test_kotlin_function_reports_its_name(self) -> None:
         # arrange
@@ -339,7 +331,6 @@ class WhenNamingKotlinFunctions(unittest.TestCase):
         self.assertTrue(findings)
         self.assertEqual(findings[0].name, "f")
 
-
 class WhenNamingDeclaredFunctions(unittest.TestCase):
     def test_named_declaration_reports_its_name(self) -> None:
         # arrange
@@ -349,7 +340,6 @@ class WhenNamingDeclaredFunctions(unittest.TestCase):
         # assert
         self.assertTrue(findings)
         self.assertEqual(findings[0].name, "f")
-
 
 class WhenHandlingLanguageSpecificConstructs(unittest.TestCase):
     def test_kotlin_expression_body_passes_through(self) -> None:

@@ -21,6 +21,7 @@ A finding is a smell, not a verdict. For each one, decide with [principle-tell-d
 - Only attributes read directly on a function parameter count; nested chains (`order.customer.x`) count their first hop — see [find-train-wrecks](../find-train-wrecks/SKILL.md) for those.
 - Method calls on the parameter (`u.get_a()`) count as attribute reads, matching the Python detector.
 - Serializers, mappers, and constructors legitimately touch many fields of one value; that is their job, not envy.
+- Skip findings whose target is a library or framework type you don't own (`pathlib.Path`, AST or parse-tree nodes, HTTP request objects): you can't move behaviour onto it, so tell-don't-ask doesn't apply. Only owned types are envy candidates.
 - Dict/subscript access is not counted (it is a traversal, not an attribute read).
 - Scans skip hidden directories and generated trees (`node_modules`, `dist`, `build`, `target`, `out`, `vendor`, `coverage`, `__pycache__`); pass a file or that directory explicitly to scan it anyway.
 - Counting findings is not a cohesion score; do not optimize the count.

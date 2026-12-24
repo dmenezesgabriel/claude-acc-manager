@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["tree-sitter-language-pack==1.22.1"]
+# dependencies = ["tree-sitter==0.26.0", "tree-sitter-language-pack==1.22.1"]
 # [tool.uv]
-# exclude-newer = "2026-11-01T00:00:00Z"
+# exclude-newer = "2026-12-01T00:00:00Z"
 # ///
 """Report functions whose control flow nests or uses else/elif — flat-methods smells.
 
 Python is parsed with ast; TypeScript/JavaScript, Java, and Kotlin with tree-sitter
 (run those via uv, deps declared above). Source is parsed, never executed.
 """
-
 from __future__ import annotations
 
 import argparse
@@ -28,29 +27,16 @@ FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
 _DECISION = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Match)
 _MAX_DEPTH = 1
 _LANGUAGES = {
-    ".ts": "typescript",
-    ".mts": "typescript",
-    ".cts": "typescript",
-    ".tsx": "tsx",
-    ".js": "tsx",
-    ".jsx": "tsx",
-    ".mjs": "tsx",
-    ".cjs": "tsx",
+    ".ts": "typescript", ".mts": "typescript", ".cts": "typescript",
+    ".tsx": "tsx", ".js": "tsx", ".jsx": "tsx", ".mjs": "tsx", ".cjs": "tsx",
     ".java": "java",
-    ".kt": "kotlin",
-    ".kts": "kotlin",
+    ".kt": "kotlin", ".kts": "kotlin",
 }
 _FAMILY = {"typescript": "ts", "tsx": "ts", "java": "java", "kotlin": "kotlin"}
 _SKIP_DIRS = {"node_modules", "dist", "build", "target", "out", "vendor", "coverage", "__pycache__"}
 _FUNCTIONS = {
-    "ts": {
-        "function_declaration",
-        "function_expression",
-        "generator_function_declaration",
-        "generator_function",
-        "method_definition",
-        "arrow_function",
-    },
+    "ts": {"function_declaration", "function_expression", "generator_function_declaration",
+           "generator_function", "method_definition", "arrow_function"},
     "java": {"method_declaration", "constructor_declaration"},
     "kotlin": {"function_declaration"},
 }
@@ -58,23 +44,10 @@ _IF = {"ts": {"if_statement"}, "java": {"if_statement"}, "kotlin": {"if_expressi
 # Kotlin `if` is an expression too; value-position ifs (ternaries) are excluded like Python's IfExp.
 _STATEMENT_PARENTS = {"statements", "control_structure_body"}
 _DECISIONS = {
-    "ts": {
-        "if_statement",
-        "for_statement",
-        "for_in_statement",
-        "while_statement",
-        "do_statement",
-        "switch_statement",
-    },
-    "java": {
-        "if_statement",
-        "for_statement",
-        "enhanced_for_statement",
-        "while_statement",
-        "do_statement",
-        "switch_expression",
-        "switch_statement",
-    },
+    "ts": {"if_statement", "for_statement", "for_in_statement", "while_statement",
+           "do_statement", "switch_statement"},
+    "java": {"if_statement", "for_statement", "enhanced_for_statement", "while_statement",
+             "do_statement", "switch_expression", "switch_statement"},
     "kotlin": {"for_statement", "while_statement", "do_while_statement", "when_expression"},
 }
 
@@ -119,11 +92,7 @@ def find_nested(source: str, path: str) -> list[Finding]:
     >>> find_nested("def f(x):\\n    if x:\\n        a()\\n    else:\\n        b()", "m.py")[0].elses
     1
     """
-    functions = [
-        n
-        for n in ast.walk(ast.parse(source, filename=path))
-        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
-    ]
+    functions = [n for n in ast.walk(ast.parse(source, filename=path)) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
     findings: list[Finding] = []
     for fn in functions:
         elses, elifs = _if_counts(fn)
@@ -182,10 +151,7 @@ def _tree_depth(node: Node, family: str) -> int:
 
 def _function_name(node: Node, family: str) -> str:
     if family == "kotlin":
-        return next(
-            (node_text(c) for c in node.named_children if c.type == "simple_identifier"),
-            "<anonymous>",
-        )
+        return next((node_text(c) for c in node.named_children if c.type == "simple_identifier"), "<anonymous>")
     name = node.child_by_field_name("name")
     if name is not None:
         return node_text(name)
@@ -227,11 +193,7 @@ def find_nested_tree(source: bytes, path: str, grammar: str) -> list[Finding]:
         elses, elifs = _tree_if_counts(fn, family)
         depth = _tree_depth(fn, family)
         if elses + elifs or depth > _MAX_DEPTH:
-            findings.append(
-                Finding(
-                    path, fn.start_point[0] + 1, _function_name(fn, family), elses, elifs, depth
-                )
-            )
+            findings.append(Finding(path, fn.start_point[0] + 1, _function_name(fn, family), elses, elifs, depth))
     return findings
 
 
@@ -239,21 +201,14 @@ def source_files(target: Path) -> list[Path]:
     if target.is_file():
         if target.suffix != ".py" and target.suffix not in _LANGUAGES:
             raise FileNotFoundError(
-                f"{str(target)!r} has unsupported suffix {target.suffix!r}; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts"
-            )
+                f"{str(target)!r} has unsupported suffix {target.suffix!r}; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts")
         return [target]
     if not target.is_dir():
         raise FileNotFoundError(
-            f"{str(target)!r} is not a file or directory; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts or a directory"
-        )
-    return sorted(
-        p
-        for p in target.rglob("*")
-        if (p.suffix == ".py" or p.suffix in _LANGUAGES)
-        and not any(
-            part.startswith(".") or part in _SKIP_DIRS for part in p.relative_to(target).parts
-        )
-    )
+            f"{str(target)!r} is not a file or directory; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts or a directory")
+    return sorted(p for p in target.rglob("*")
+                  if (p.suffix == ".py" or p.suffix in _LANGUAGES)
+                  and not any(part.startswith(".") or part in _SKIP_DIRS for part in p.relative_to(target).parts))
 
 
 def _parse_args(argv: list[str]) -> argparse.Namespace:
@@ -262,12 +217,8 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
         description="Print one JSON object per function using else/elif or nesting decisions: path, line, name, elses, elifs, depth.",
         epilog="Exit codes: 0 none found, 1 found, 2 bad input (missing path, unsupported file, no file parsed, bad flags).",
     )
-    parser.add_argument(
-        "paths",
-        nargs="+",
-        metavar="PATH",
-        help="source file, or directory searched recursively (.py, .ts, .tsx, .js, .jsx, .java, .kt, .kts)",
-    )
+    parser.add_argument("paths", nargs="+", metavar="PATH",
+                        help="source file, or directory searched recursively (.py, .ts, .tsx, .js, .jsx, .java, .kt, .kts)")
     return parser.parse_args(argv)
 
 

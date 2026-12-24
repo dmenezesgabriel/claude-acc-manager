@@ -35,9 +35,7 @@ class WhenFunctionUsesElseOrElif(unittest.TestCase):
 
     def test_else_and_elif_are_counted_separately(self) -> None:
         # arrange
-        source = (
-            "def f(x):\n    if x:\n        a()\n    elif y:\n        b()\n    else:\n        c()"
-        )
+        source = "def f(x):\n    if x:\n        a()\n    elif y:\n        b()\n    else:\n        c()"
 
         # act
         findings = find_nested(source, "m.py")
@@ -140,9 +138,7 @@ class WhenSourceCannotBeParsed(unittest.TestCase):
         # arrange
         stderr = io.StringIO()
         with tempfile.TemporaryDirectory() as tmp:
-            Path(tmp, "good.py").write_text(
-                "def f(x):\n    if x:\n        a()\n    else:\n        b()"
-            )
+            Path(tmp, "good.py").write_text("def f(x):\n    if x:\n        a()\n    else:\n        b()")
             Path(tmp, "broken.py").write_text("def broken(:\n")
 
             # act
@@ -172,13 +168,9 @@ class WhenScanningDirectories(unittest.TestCase):
         stdout = io.StringIO()
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "src").mkdir()
-            Path(tmp, "src", "good.py").write_text(
-                "def f(x):\n    if x:\n        a()\n    else:\n        b()"
-            )
+            Path(tmp, "src", "good.py").write_text("def f(x):\n    if x:\n        a()\n    else:\n        b()")
             Path(tmp, "node_modules").mkdir()
-            Path(tmp, "node_modules", "dep.py").write_text(
-                "def f(x):\n    if x:\n        a()\n    else:\n        b()"
-            )
+            Path(tmp, "node_modules", "dep.py").write_text("def f(x):\n    if x:\n        a()\n    else:\n        b()")
 
             # act
             with contextlib.redirect_stdout(stdout):
@@ -193,9 +185,7 @@ class WhenScanningDirectories(unittest.TestCase):
         stdout = io.StringIO()
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "build").mkdir()
-            Path(tmp, "build", "good.py").write_text(
-                "def f(x):\n    if x:\n        a()\n    else:\n        b()"
-            )
+            Path(tmp, "build", "good.py").write_text("def f(x):\n    if x:\n        a()\n    else:\n        b()")
 
             # act
             with contextlib.redirect_stdout(stdout):
@@ -208,7 +198,6 @@ class WhenScanningDirectories(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
 
 class WhenParsingCliArguments(unittest.TestCase):
     def test_help_exits_zero_and_documents_paths(self) -> None:
@@ -264,11 +253,7 @@ class WhenParsingCliArguments(unittest.TestCase):
 
     def test_empty_directory_exits_zero(self) -> None:
         # arrange / act
-        with (
-            tempfile.TemporaryDirectory() as tmp,
-            contextlib.redirect_stdout(io.StringIO()),
-            contextlib.redirect_stderr(io.StringIO()),
-        ):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             code = main([tmp])
         # assert
         self.assertEqual(code, 0)
@@ -285,23 +270,12 @@ class WhenDiscoveringSourceFiles(unittest.TestCase):
 
     def test_each_generated_directory_is_excluded(self) -> None:
         # arrange / act / assert — parameterize over _SKIP_DIRS + dotted dirs
-        for skip in (
-            "node_modules",
-            "dist",
-            "build",
-            "target",
-            "out",
-            "vendor",
-            "coverage",
-            "__pycache__",
-            ".hidden",
-        ):
+        for skip in ("node_modules", "dist", "build", "target", "out", "vendor", "coverage", "__pycache__", ".hidden"):
             with self.subTest(skip=skip), tempfile.TemporaryDirectory() as tmp:
                 sub = Path(tmp, skip)
                 sub.mkdir()
                 Path(sub, "m.py").write_text("x = 1")
                 self.assertEqual(source_files(Path(tmp)), [])
-
 
 class WhenWalkingDirectoryTrees(unittest.TestCase):
     def test_directory_scan_returns_supported_files_sorted(self) -> None:
@@ -330,14 +304,11 @@ class WhenWalkingDirectoryTrees(unittest.TestCase):
         self.assertIn("broken.py", err.getvalue())
         self.assertNotIn("XX", err.getvalue())
 
-
 class WhenCountingParsedFiles(unittest.TestCase):
     def test_broken_file_after_valid_one_does_not_reset_parsed_count(self) -> None:
         # arrange — sorted() puts a_ok.py before z_broken.py; `parsed =` reset would exit 2
         with tempfile.TemporaryDirectory() as tmp:
-            Path(tmp, "a_ok.py").write_text(
-                "def f(x):\n    if x:\n        a()\n    else:\n        b()"
-            )
+            Path(tmp, "a_ok.py").write_text("def f(x):\n    if x:\n        a()\n    else:\n        b()")
             Path(tmp, "z_broken.py").write_text("def broken(:\n")
             out, err = io.StringIO(), io.StringIO()
             # act
@@ -357,7 +328,6 @@ class WhenReportingFindingPaths(unittest.TestCase):
         self.assertTrue(findings)
         self.assertEqual(findings[0].path, "m.py")
 
-
 class WhenPrintingFindings(unittest.TestCase):
     def test_main_prints_each_finding_as_json_with_path(self) -> None:
         # arrange
@@ -375,7 +345,6 @@ class WhenPrintingFindings(unittest.TestCase):
         self.assertTrue(lines[0]["path"].endswith("m.py"))
         self.assertIn('"elses": 1'.replace("'", '"'), out.getvalue())
 
-
 class WhenScanningTreeSitterFiles(unittest.TestCase):
     def test_main_reports_finding_path_for_ts_file(self) -> None:
         # arrange
@@ -383,7 +352,7 @@ class WhenScanningTreeSitterFiles(unittest.TestCase):
         # act
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp, "m.ts")
-            target.write_text("function f(x) { if (x) { a(); } else { b(); } }")
+            target.write_text('function f(x) { if (x) { a(); } else { b(); } }')
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
                 code = main([str(target)])
         # assert

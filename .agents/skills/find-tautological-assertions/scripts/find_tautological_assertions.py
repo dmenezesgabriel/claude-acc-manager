@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["tree-sitter-language-pack==1.22.1"]
+# dependencies = ["tree-sitter==0.26.0", "tree-sitter-language-pack==1.22.1"]
 # [tool.uv]
-# exclude-newer = "2026-11-01T00:00:00Z"
+# exclude-newer = "2026-12-01T00:00:00Z"
 # ///
 """Report assertions that cannot fail — test-behavior smells.
 
@@ -14,7 +14,6 @@ constant that makes it always true (`assertTrue(true)`, `assert True`).
 Python is parsed with ast; TypeScript/JavaScript, Java, and Kotlin with tree-sitter
 (run those via uv, deps declared above). Source is parsed, never executed.
 """
-
 from __future__ import annotations
 
 import argparse
@@ -29,46 +28,23 @@ if TYPE_CHECKING:
     from tree_sitter import Node
 
 _LANGUAGES = {
-    ".ts": "typescript",
-    ".mts": "typescript",
-    ".cts": "typescript",
-    ".tsx": "tsx",
-    ".js": "tsx",
-    ".jsx": "tsx",
-    ".mjs": "tsx",
-    ".cjs": "tsx",
+    ".ts": "typescript", ".mts": "typescript", ".cts": "typescript",
+    ".tsx": "tsx", ".js": "tsx", ".jsx": "tsx", ".mjs": "tsx", ".cjs": "tsx",
     ".java": "java",
-    ".kt": "kotlin",
-    ".kts": "kotlin",
+    ".kt": "kotlin", ".kts": "kotlin",
 }
 _FAMILY = {"typescript": "ts", "tsx": "ts", "java": "java", "kotlin": "kotlin"}
 _SKIP_DIRS = {"node_modules", "dist", "build", "target", "out", "vendor", "coverage", "__pycache__"}
 _FUNCTIONS = {
-    "ts": {
-        "function_declaration",
-        "function_expression",
-        "generator_function_declaration",
-        "generator_function",
-        "method_definition",
-        "arrow_function",
-    },
+    "ts": {"function_declaration", "function_expression", "generator_function_declaration",
+           "generator_function", "method_definition", "arrow_function"},
     "java": {"method_declaration", "constructor_declaration"},
     "kotlin": {"function_declaration"},
 }
 _EXPECT_SAME = {"toBe", "toEqual", "toStrictEqual"}
 _EXPECT_TRUTHY = {"toBeTruthy", "toBeTrue"}
-_ASSERT_SAME = {
-    "equal",
-    "strictEqual",
-    "deepEqual",
-    "deepStrictEqual",
-    "equals",
-    "assertEquals",
-    "assertSame",
-    "assertArrayEquals",
-    "assertIterableEquals",
-    "assertContentEquals",
-}
+_ASSERT_SAME = {"equal", "strictEqual", "deepEqual", "deepStrictEqual", "equals",
+                "assertEquals", "assertSame", "assertArrayEquals", "assertIterableEquals", "assertContentEquals"}
 _BINARY_SAME = {"==", "==="}
 _BINARY_DIFF = {"!=", "!=="}
 
@@ -96,9 +72,7 @@ def _enclosing_name(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> str:
 
 def _same_operands(test: ast.expr) -> bool:
     """True when `test` is `x == x` or `x is x` — every operand identical."""
-    if not isinstance(test, ast.Compare) or not all(
-        isinstance(op, (ast.Eq, ast.Is)) for op in test.ops
-    ):
+    if not isinstance(test, ast.Compare) or not all(isinstance(op, (ast.Eq, ast.Is)) for op in test.ops):
         return False
     operands = [test.left, *test.comparators]
     return len({ast.unparse(operand) for operand in operands}) == 1
@@ -106,11 +80,7 @@ def _same_operands(test: ast.expr) -> bool:
 
 def _assert_call_kind(call: ast.Call) -> str | None:
     func = call.func
-    name = (
-        func.attr
-        if isinstance(func, ast.Attribute)
-        else (func.id if isinstance(func, ast.Name) else "")
-    )
+    name = func.attr if isinstance(func, ast.Attribute) else (func.id if isinstance(func, ast.Name) else "")
     if not name.startswith("assert"):
         return None
     if len(call.args) >= 2 and ast.unparse(call.args[0]) == ast.unparse(call.args[1]):
@@ -152,11 +122,7 @@ def find_tautologies(source: str, path: str) -> list[Finding]:
         else:
             continue
         if kind is not None:
-            findings.append(
-                Finding(
-                    path, node.lineno, _enclosing_name(node, parents), _snippet(node, source), kind
-                )
-            )
+            findings.append(Finding(path, node.lineno, _enclosing_name(node, parents), _snippet(node, source), kind))
     return findings
 
 
@@ -180,14 +146,9 @@ def _unwrap(node: Node) -> Node:
 
 
 def _binary_same(node: Node, operators: set[str]) -> bool:
-    if (
-        node.type not in {"binary_expression", "equality_expression"}
-        or len(node.named_children) != 2
-    ):
+    if node.type not in {"binary_expression", "equality_expression"} or len(node.named_children) != 2:
         return False
-    op = next(
-        (c for c in node.children if not c.is_named and c.type in operators | _BINARY_DIFF), None
-    )
+    op = next((c for c in node.children if not c.is_named and c.type in operators | _BINARY_DIFF), None)
     if op is None or op.type not in operators:
         return False
     left, right = node.named_children
@@ -209,10 +170,7 @@ def _call_args(node: Node, arg_node: str) -> list[Node]:
 
 def _function_name(node: Node, family: str) -> str:
     if family == "kotlin":
-        return next(
-            (node_text(c) for c in node.named_children if c.type == "simple_identifier"),
-            "<anonymous>",
-        )
+        return next((node_text(c) for c in node.named_children if c.type == "simple_identifier"), "<anonymous>")
     name = node.child_by_field_name("name")
     if name is not None:
         return node_text(name)
@@ -259,11 +217,7 @@ def _ts_assert_member_kind(prop: str, args: list[Node]) -> str | None:
         return "same-operands"
     if prop == "ok" and _norm(first) == "true":
         return "always-true"
-    return (
-        "same-operands"
-        if prop in _ASSERT_SAME | {"ok"} and _binary_same(first, _BINARY_SAME)
-        else None
-    )
+    return "same-operands" if prop in _ASSERT_SAME | {"ok"} and _binary_same(first, _BINARY_SAME) else None
 
 
 def _ts_method_kind(function: Node, args: list[Node]) -> str | None:
@@ -284,11 +238,7 @@ def _ts_member_kind(call: Node) -> str | None:
     args = _call_args(call, "arguments")
     if function.type == "member_expression":
         return _ts_method_kind(function, args)
-    if (
-        function.type == "identifier"
-        and node_text(function) in {"assert", "assertTrue", "assert_"}
-        and args
-    ):
+    if function.type == "identifier" and node_text(function) in {"assert", "assertTrue", "assert_"} and args:
         return _truth_kind(_unwrap(args[0]), "true", _BINARY_SAME)
     return None
 
@@ -313,11 +263,7 @@ def _java_kind(node: Node) -> str | None:
         return None
     args_node = next((c for c in node.named_children if c.type == "argument_list"), None)
     args = args_node.named_children if args_node is not None else []
-    if (
-        len(args) >= 2
-        and name in _ASSERT_SAME
-        and _norm(_unwrap(args[0])) == _norm(_unwrap(args[1]))
-    ):
+    if len(args) >= 2 and name in _ASSERT_SAME and _norm(_unwrap(args[0])) == _norm(_unwrap(args[1])):
         return "same-operands"
     if not args or name not in _JAVA_TRUTH:
         return None
@@ -326,11 +272,7 @@ def _java_kind(node: Node) -> str | None:
 
 
 def _kotlin_kind(node: Node) -> str | None:
-    if (
-        node.type != "call_expression"
-        or not node.named_children
-        or node.named_children[0].type != "simple_identifier"
-    ):
+    if node.type != "call_expression" or not node.named_children or node.named_children[0].type != "simple_identifier":
         return None
     name = node_text(node.named_children[0])
     if name not in _ASSERT_SAME | {"assertTrue", "assertFalse", "assert"}:
@@ -341,13 +283,9 @@ def _kotlin_kind(node: Node) -> str | None:
         return "same-operands"
     if values:
         first = values[0]
-        if name in {"assertTrue", "assert"} and (
-            _norm(first) == "true" or _binary_same(first, _BINARY_SAME)
-        ):
+        if name in {"assertTrue", "assert"} and (_norm(first) == "true" or _binary_same(first, _BINARY_SAME)):
             return "always-true" if _norm(first) == "true" else "same-operands"
-        if name == "assertFalse" and (
-            _norm(first) == "false" or _binary_same(first, {"!=", "!=="})
-        ):
+        if name == "assertFalse" and (_norm(first) == "false" or _binary_same(first, {"!=", "!=="})):
             return "always-true" if _norm(first) == "false" else "same-operands"
     return None
 
@@ -385,9 +323,7 @@ def find_tautologies_tree(source: bytes, path: str, grammar: str) -> list[Findin
         kind = _tree_kind(node, family)
         if kind is not None:
             assertion = " ".join(node_text(node).split())[:80]
-            findings.append(
-                Finding(path, node.start_point[0] + 1, _enclosing(node, family), assertion, kind)
-            )
+            findings.append(Finding(path, node.start_point[0] + 1, _enclosing(node, family), assertion, kind))
         stack.extend(node.children)
     return findings
 
@@ -396,21 +332,14 @@ def source_files(target: Path) -> list[Path]:
     if target.is_file():
         if target.suffix != ".py" and target.suffix not in _LANGUAGES:
             raise FileNotFoundError(
-                f"{str(target)!r} has unsupported suffix {target.suffix!r}; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts"
-            )
+                f"{str(target)!r} has unsupported suffix {target.suffix!r}; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts")
         return [target]
     if not target.is_dir():
         raise FileNotFoundError(
-            f"{str(target)!r} is not a file or directory; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts or a directory"
-        )
-    return sorted(
-        p
-        for p in target.rglob("*")
-        if (p.suffix == ".py" or p.suffix in _LANGUAGES)
-        and not any(
-            part.startswith(".") or part in _SKIP_DIRS for part in p.relative_to(target).parts
-        )
-    )
+            f"{str(target)!r} is not a file or directory; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts or a directory")
+    return sorted(p for p in target.rglob("*")
+                  if (p.suffix == ".py" or p.suffix in _LANGUAGES)
+                  and not any(part.startswith(".") or part in _SKIP_DIRS for part in p.relative_to(target).parts))
 
 
 def _parse_args(argv: list[str]) -> argparse.Namespace:
@@ -419,12 +348,8 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
         description="Print one JSON object per assertion that cannot fail: path, line, name, assertion, kind.",
         epilog="Exit codes: 0 none found, 1 found, 2 bad input (missing path, unsupported file, no file parsed, bad flags).",
     )
-    parser.add_argument(
-        "paths",
-        nargs="+",
-        metavar="PATH",
-        help="source file, or directory searched recursively (.py, .ts, .tsx, .js, .jsx, .java, .kt, .kts)",
-    )
+    parser.add_argument("paths", nargs="+", metavar="PATH",
+                        help="source file, or directory searched recursively (.py, .ts, .tsx, .js, .jsx, .java, .kt, .kts)")
     return parser.parse_args(argv)
 
 

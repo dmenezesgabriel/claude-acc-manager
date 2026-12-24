@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["jinja2==3.1.6"]
 # [tool.uv]
-# exclude-newer = "2026-11-01T00:00:00Z"
+# exclude-newer = "2026-12-01T00:00:00Z"
 # ///
 """Deterministic, non-destructive Day-0 scaffolder for the MADR + arc42 + vertical-slice framework.
 

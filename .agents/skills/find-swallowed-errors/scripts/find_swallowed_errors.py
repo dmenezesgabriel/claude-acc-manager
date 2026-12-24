@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["tree-sitter-language-pack==1.22.1"]
+# dependencies = ["tree-sitter==0.26.0", "tree-sitter-language-pack==1.22.1"]
 # [tool.uv]
-# exclude-newer = "2026-11-01T00:00:00Z"
+# exclude-newer = "2026-12-01T00:00:00Z"
 # ///
 """Report exception handlers that swallow errors — fix-root-causes hiding places.
 
@@ -15,7 +15,6 @@ handlers are reported under the same rule.
 Python is parsed with ast; TypeScript/JavaScript, Java, and Kotlin with tree-sitter
 (run those via uv, deps declared above). Source is parsed, never executed.
 """
-
 from __future__ import annotations
 
 import argparse
@@ -30,29 +29,16 @@ if TYPE_CHECKING:
     from tree_sitter import Node
 
 _LANGUAGES = {
-    ".ts": "typescript",
-    ".mts": "typescript",
-    ".cts": "typescript",
-    ".tsx": "tsx",
-    ".js": "tsx",
-    ".jsx": "tsx",
-    ".mjs": "tsx",
-    ".cjs": "tsx",
+    ".ts": "typescript", ".mts": "typescript", ".cts": "typescript",
+    ".tsx": "tsx", ".js": "tsx", ".jsx": "tsx", ".mjs": "tsx", ".cjs": "tsx",
     ".java": "java",
-    ".kt": "kotlin",
-    ".kts": "kotlin",
+    ".kt": "kotlin", ".kts": "kotlin",
 }
 _FAMILY = {"typescript": "ts", "tsx": "ts", "java": "java", "kotlin": "kotlin"}
 _SKIP_DIRS = {"node_modules", "dist", "build", "target", "out", "vendor", "coverage", "__pycache__"}
 _FUNCTIONS = {
-    "ts": {
-        "function_declaration",
-        "function_expression",
-        "generator_function_declaration",
-        "generator_function",
-        "method_definition",
-        "arrow_function",
-    },
+    "ts": {"function_declaration", "function_expression", "generator_function_declaration",
+           "generator_function", "method_definition", "arrow_function"},
     "java": {"method_declaration", "constructor_declaration"},
     "kotlin": {"function_declaration"},
 }
@@ -83,17 +69,20 @@ def _enclosing_name(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> str:
 
 
 def _handler_body_kind(handler: ast.ExceptHandler) -> str | None:
-    stmts = [
-        s
-        for s in handler.body
-        if not isinstance(s, ast.Pass)
-        and not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))
-    ]
+    stmts = [s for s in handler.body
+             if not isinstance(s, ast.Pass)
+             and not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))]
     if not stmts:
         return "empty"
     if all(isinstance(s, ast.Return) for s in stmts):
         return "return"
     return None
+
+# `ast.TryStar` (`try/except*`) exists only on 3.11+, but the PEP 723 header floor is 3.10.
+# Both node types expose `.handlers`, so the tuple is typed as `Try` for the type checker.
+_TRY_NODES: tuple[type[ast.Try], ...] = tuple(
+    node_type for node_type in (ast.Try, getattr(ast, "TryStar", None)) if node_type is not None
+)
 
 
 def find_swallowed(source: str, path: str) -> list[Finding]:
@@ -107,14 +96,12 @@ def find_swallowed(source: str, path: str) -> list[Finding]:
     parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
     findings: list[Finding] = []
     for node in ast.walk(tree):
-        if not isinstance(node, (ast.Try, ast.TryStar)):
+        if not isinstance(node, _TRY_NODES):
             continue
         for handler in node.handlers:
             kind = _handler_body_kind(handler)
             if kind is not None:
-                findings.append(
-                    Finding(path, handler.lineno, _enclosing_name(handler, parents), "except", kind)
-                )
+                findings.append(Finding(path, handler.lineno, _enclosing_name(handler, parents), "except", kind))
     return findings
 
 
@@ -131,11 +118,7 @@ def _is_comment(node: Node) -> bool:
 def _is_return(node: Node, family: str) -> bool:
     if node.type == "return_statement":
         return True
-    return (
-        family == "kotlin"
-        and node.type == "jump_expression"
-        and node_text(node).lstrip().startswith("return")
-    )
+    return family == "kotlin" and node.type == "jump_expression" and node_text(node).lstrip().startswith("return")
 
 
 def _block_kind(block: Node | None, family: str) -> str | None:
@@ -164,10 +147,7 @@ def _catch_body(handler: Node, family: str) -> Node | None:
 
 def _function_name(node: Node, family: str) -> str:
     if family == "kotlin":
-        return next(
-            (node_text(c) for c in node.named_children if c.type == "simple_identifier"),
-            "<anonymous>",
-        )
+        return next((node_text(c) for c in node.named_children if c.type == "simple_identifier"), "<anonymous>")
     name = node.child_by_field_name("name")
     if name is not None:
         return node_text(name)
@@ -205,26 +185,14 @@ def _promise_findings(call: Node, path: str) -> list[Finding]:
     if prop is None or node_text(prop) != "catch":
         return []
     args = call.child_by_field_name("arguments")
-    callback = next(
-        (
-            c
-            for c in (args.named_children if args else [])
-            if c.type in {"arrow_function", "function", "function_expression"}
-        ),
-        None,
-    )
+    callback = next((c for c in (args.named_children if args else [])
+                     if c.type in {"arrow_function", "function", "function_expression"}), None)
     if callback is None:
         return []
     body = callback.child_by_field_name("body")
     if body is None:
         return []
-    kind = (
-        _block_kind(body, "ts")
-        if body.type == "statement_block"
-        else None
-        if _has_invocation(body)
-        else "return"
-    )
+    kind = _block_kind(body, "ts") if body.type == "statement_block" else None if _has_invocation(body) else "return"
     if kind is None:
         return []
     return [Finding(path, call.start_point[0] + 1, _enclosing(call, "ts"), ".catch()", kind)]
@@ -264,21 +232,14 @@ def source_files(target: Path) -> list[Path]:
     if target.is_file():
         if target.suffix != ".py" and target.suffix not in _LANGUAGES:
             raise FileNotFoundError(
-                f"{str(target)!r} has unsupported suffix {target.suffix!r}; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts"
-            )
+                f"{str(target)!r} has unsupported suffix {target.suffix!r}; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts")
         return [target]
     if not target.is_dir():
         raise FileNotFoundError(
-            f"{str(target)!r} is not a file or directory; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts or a directory"
-        )
-    return sorted(
-        p
-        for p in target.rglob("*")
-        if (p.suffix == ".py" or p.suffix in _LANGUAGES)
-        and not any(
-            part.startswith(".") or part in _SKIP_DIRS for part in p.relative_to(target).parts
-        )
-    )
+            f"{str(target)!r} is not a file or directory; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts or a directory")
+    return sorted(p for p in target.rglob("*")
+                  if (p.suffix == ".py" or p.suffix in _LANGUAGES)
+                  and not any(part.startswith(".") or part in _SKIP_DIRS for part in p.relative_to(target).parts))
 
 
 def _parse_args(argv: list[str]) -> argparse.Namespace:
@@ -287,12 +248,8 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
         description="Print one JSON object per exception handler that swallows its error: path, line, name, handler, body.",
         epilog="Exit codes: 0 none found, 1 found, 2 bad input (missing path, unsupported file, no file parsed, bad flags).",
     )
-    parser.add_argument(
-        "paths",
-        nargs="+",
-        metavar="PATH",
-        help="source file, or directory searched recursively (.py, .ts, .tsx, .js, .jsx, .java, .kt, .kts)",
-    )
+    parser.add_argument("paths", nargs="+", metavar="PATH",
+                        help="source file, or directory searched recursively (.py, .ts, .tsx, .js, .jsx, .java, .kt, .kts)")
     return parser.parse_args(argv)
 
 

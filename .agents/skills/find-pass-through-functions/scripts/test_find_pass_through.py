@@ -14,11 +14,8 @@ def callees(source: str) -> list[str]:
 
 def _main_exit(source: str) -> int:
     """Exit code of main() over a temp dir holding `source` as m.py; output swallowed."""
-    with (
-        tempfile.TemporaryDirectory() as tmp,
-        contextlib.redirect_stdout(io.StringIO()),
-        contextlib.redirect_stderr(io.StringIO()),
-    ):
+    with tempfile.TemporaryDirectory() as tmp, \
+            contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         Path(tmp, "m.py").write_text(source)
         return main([tmp])
 
@@ -315,7 +312,6 @@ class WhenAskingForHelp(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
-
 class WhenParsingCliArguments(unittest.TestCase):
     def test_help_exits_zero_and_documents_paths(self) -> None:
         # arrange
@@ -370,11 +366,7 @@ class WhenParsingCliArguments(unittest.TestCase):
 
     def test_empty_directory_exits_zero(self) -> None:
         # arrange / act
-        with (
-            tempfile.TemporaryDirectory() as tmp,
-            contextlib.redirect_stdout(io.StringIO()),
-            contextlib.redirect_stderr(io.StringIO()),
-        ):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             code = main([tmp])
         # assert
         self.assertEqual(code, 0)
@@ -391,23 +383,12 @@ class WhenDiscoveringSourceFiles(unittest.TestCase):
 
     def test_each_generated_directory_is_excluded(self) -> None:
         # arrange / act / assert — parameterize over _SKIP_DIRS + dotted dirs
-        for skip in (
-            "node_modules",
-            "dist",
-            "build",
-            "target",
-            "out",
-            "vendor",
-            "coverage",
-            "__pycache__",
-            ".hidden",
-        ):
+        for skip in ("node_modules", "dist", "build", "target", "out", "vendor", "coverage", "__pycache__", ".hidden"):
             with self.subTest(skip=skip), tempfile.TemporaryDirectory() as tmp:
                 sub = Path(tmp, skip)
                 sub.mkdir()
                 Path(sub, "m.py").write_text("x = 1")
                 self.assertEqual(source_files(Path(tmp)), [])
-
 
 class WhenWalkingDirectoryTrees(unittest.TestCase):
     def test_directory_scan_returns_supported_files_sorted(self) -> None:
@@ -436,7 +417,6 @@ class WhenWalkingDirectoryTrees(unittest.TestCase):
         self.assertIn("broken.py", err.getvalue())
         self.assertNotIn("XX", err.getvalue())
 
-
 class WhenCountingParsedFiles(unittest.TestCase):
     def test_broken_file_after_valid_one_does_not_reset_parsed_count(self) -> None:
         # arrange — sorted() puts a_ok.py before z_broken.py; `parsed =` reset would exit 2
@@ -461,7 +441,6 @@ class WhenReportingFindingPaths(unittest.TestCase):
         self.assertTrue(findings)
         self.assertEqual(findings[0].path, "m.py")
 
-
 class WhenPrintingFindings(unittest.TestCase):
     def test_main_prints_each_finding_as_json_with_path(self) -> None:
         # arrange
@@ -479,7 +458,6 @@ class WhenPrintingFindings(unittest.TestCase):
         self.assertTrue(lines[0]["path"].endswith("m.py"))
         self.assertIn('"callee": "g"'.replace("'", '"'), out.getvalue())
 
-
 class WhenScanningTreeSitterFiles(unittest.TestCase):
     def test_main_reports_finding_path_for_ts_file(self) -> None:
         # arrange
@@ -487,7 +465,7 @@ class WhenScanningTreeSitterFiles(unittest.TestCase):
         # act
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp, "m.ts")
-            target.write_text("const f = (a) => g(a);")
+            target.write_text('const f = (a) => g(a);')
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
                 code = main([str(target)])
         # assert

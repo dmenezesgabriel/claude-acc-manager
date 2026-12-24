@@ -13,9 +13,7 @@ HAS_TREE_SITTER = find_spec("tree_sitter_language_pack") is not None
 
 
 def swallowed(source: bytes, grammar: str) -> list[tuple[str, str, str]]:
-    return [
-        (f.name, f.handler, f.body) for f in find_swallowed_tree(source, f"m.{grammar}", grammar)
-    ]
+    return [(f.name, f.handler, f.body) for f in find_swallowed_tree(source, f"m.{grammar}", grammar)]
 
 
 @unittest.skipUnless(HAS_TREE_SITTER, "tree-sitter-language-pack not installed; run tests via uv")
@@ -58,11 +56,7 @@ class WhenParsingTypeScript(unittest.TestCase):
 
     def test_promise_catch_value_body_is_flagged(self) -> None:
         # arrange — returning null/undefined/fallback discards the rejection into a value
-        for source in (
-            b"p.catch(() => null)",
-            b"p.catch(() => undefined)",
-            b"p.catch(() => fallback)",
-        ):
+        for source in (b"p.catch(() => null)", b"p.catch(() => undefined)", b"p.catch(() => fallback)"):
             # act / assert
             self.assertEqual(swallowed(source, "typescript"), [("<module>", ".catch()", "return")])
 
@@ -147,10 +141,7 @@ class WhenLocatingFindings(unittest.TestCase):
 class WhenTreeSitterIsMissing(unittest.TestCase):
     def test_import_error_raises_missing_tree_sitter(self) -> None:
         # arrange
-        with (
-            mock.patch.dict(sys.modules, {"tree_sitter_language_pack": None}),
-            self.assertRaises(MissingTreeSitter),
-        ):
+        with mock.patch.dict(sys.modules, {"tree_sitter_language_pack": None}), self.assertRaises(MissingTreeSitter):
             find_swallowed_tree(b"x", "m.ts", "typescript")
 
     def test_main_returns_exit_code_2(self) -> None:
@@ -159,11 +150,8 @@ class WhenTreeSitterIsMissing(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "m.ts").write_text("function f(){}")
             # act
-            with (
-                mock.patch.dict(sys.modules, {"tree_sitter_language_pack": None}),
-                contextlib.redirect_stdout(io.StringIO()),
-                contextlib.redirect_stderr(err),
-            ):
+            with mock.patch.dict(sys.modules, {"tree_sitter_language_pack": None}), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
                 code = main([tmp])
         # assert
         self.assertEqual(code, 2)

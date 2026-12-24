@@ -1,3 +1,4 @@
+import ast
 import contextlib
 import io
 import json
@@ -120,6 +121,7 @@ class WhenSeveralHandlersExist(unittest.TestCase):
         # assert
         self.assertEqual(findings, [("f", "except", "empty"), ("f", "except", "return")])
 
+    @unittest.skipUnless(hasattr(ast, "TryStar"), "except* is a SyntaxError before Python 3.11")
     def test_try_star_swallow_is_flagged(self) -> None:
         # arrange
         source = "async def f():\n    try:\n        await a()\n    except* Exception:\n        pass"

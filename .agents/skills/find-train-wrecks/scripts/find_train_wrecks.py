@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["tree-sitter-language-pack==1.22.1"]
+# dependencies = ["tree-sitter==0.26.0", "tree-sitter-language-pack==1.22.1"]
 # [tool.uv]
-# exclude-newer = "2026-11-01T00:00:00Z"
+# exclude-newer = "2026-12-01T00:00:00Z"
 # ///
 """Report expressions that reach through three or more links — Law of Demeter train wrecks.
 
 Python is parsed with ast; TypeScript/JavaScript, Java, and Kotlin with tree-sitter
 (run those via uv, deps declared above). Source is parsed, never executed.
 """
-
 from __future__ import annotations
 
 import argparse
@@ -28,38 +27,22 @@ _MIN_HOPS = 3
 _RECEIVERS = ("self", "cls")
 # suffix -> tree-sitter grammar
 _LANGUAGES = {
-    ".ts": "typescript",
-    ".mts": "typescript",
-    ".cts": "typescript",
-    ".tsx": "tsx",
-    ".js": "tsx",
-    ".jsx": "tsx",
-    ".mjs": "tsx",
-    ".cjs": "tsx",
+    ".ts": "typescript", ".mts": "typescript", ".cts": "typescript",
+    ".tsx": "tsx", ".js": "tsx", ".jsx": "tsx", ".mjs": "tsx", ".cjs": "tsx",
     ".java": "java",
-    ".kt": "kotlin",
-    ".kts": "kotlin",
+    ".kt": "kotlin", ".kts": "kotlin",
 }
 # tree-sitter grammar -> language family used by _LINKS/_FREE_BASES
 _FAMILY = {"typescript": "ts", "tsx": "ts", "java": "java", "kotlin": "kotlin"}
 _SKIP_DIRS = {"node_modules", "dist", "build", "target", "out", "vendor", "coverage", "__pycache__"}
 # language family -> {node type: (receiver field name or child index, hops added)}
 _LINKS: dict[str, dict[str, tuple[str | int, int]]] = {
-    "ts": {
-        "member_expression": ("object", 1),
-        "subscript_expression": ("object", 1),
-        "call_expression": ("function", 0),
-    },
-    "java": {
-        "field_access": ("object", 1),
-        "method_invocation": ("object", 1),
-        "array_access": ("array", 1),
-    },
-    "kotlin": {
-        "navigation_expression": (0, 1),
-        "indexing_expression": (0, 1),
-        "call_expression": (0, 0),
-    },
+    "ts": {"member_expression": ("object", 1), "subscript_expression": ("object", 1),
+           "call_expression": ("function", 0)},
+    "java": {"field_access": ("object", 1), "method_invocation": ("object", 1),
+             "array_access": ("array", 1)},
+    "kotlin": {"navigation_expression": (0, 1), "indexing_expression": (0, 1),
+               "call_expression": (0, 0)},
 }
 _FREE_BASES = {"ts": {"this"}, "java": {"this"}, "kotlin": {"this_expression"}}
 
@@ -120,16 +103,11 @@ def node_text(node: Node) -> str:
 
 def _receiver(node: Node, spec: tuple[str | int, int]) -> Node | None:
     field = spec[0]
-    return (
-        node.children[field]
-        if isinstance(field, int) and len(node.children) > field
-        else (node.child_by_field_name(field) if isinstance(field, str) else None)
-    )
+    return node.children[field] if isinstance(field, int) and len(node.children) > field else (
+        node.child_by_field_name(field) if isinstance(field, str) else None)
 
 
-def _tree_hops(
-    node: Node | None, links: dict[str, tuple[str | int, int]]
-) -> tuple[int, Node | None]:
+def _tree_hops(node: Node | None, links: dict[str, tuple[str | int, int]]) -> tuple[int, Node | None]:
     """(hops, base node) for the chain rooted at `node`; stops at the first non-link."""
     hops = 0
     while node is not None and node.type in links:
@@ -181,11 +159,8 @@ def find_wrecks_tree(source: bytes, path: str, grammar: str) -> list[Finding]:
         if spec is None or _receiver(node, spec) is None:
             continue
         parent = parents.get(node.id)
-        continued = (
-            parent is not None
-            and parent.type in links
-            and _receiver(parent, links[parent.type]) == node
-        )
+        continued = (parent is not None and parent.type in links
+                     and _receiver(parent, links[parent.type]) == node)
         hops, base = _tree_hops(node, links)
         if base is not None and base.type in _FREE_BASES[family]:
             hops -= 1
@@ -198,21 +173,14 @@ def source_files(target: Path) -> list[Path]:
     if target.is_file():
         if target.suffix != ".py" and target.suffix not in _LANGUAGES:
             raise FileNotFoundError(
-                f"{str(target)!r} has unsupported suffix {target.suffix!r}; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts"
-            )
+                f"{str(target)!r} has unsupported suffix {target.suffix!r}; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts")
         return [target]
     if not target.is_dir():
         raise FileNotFoundError(
-            f"{str(target)!r} is not a file or directory; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts or a directory"
-        )
-    return sorted(
-        p
-        for p in target.rglob("*")
-        if (p.suffix == ".py" or p.suffix in _LANGUAGES)
-        and not any(
-            part.startswith(".") or part in _SKIP_DIRS for part in p.relative_to(target).parts
-        )
-    )
+            f"{str(target)!r} is not a file or directory; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts or a directory")
+    return sorted(p for p in target.rglob("*")
+                  if (p.suffix == ".py" or p.suffix in _LANGUAGES)
+                  and not any(part.startswith(".") or part in _SKIP_DIRS for part in p.relative_to(target).parts))
 
 
 def _parse_args(argv: list[str]) -> argparse.Namespace:
@@ -221,12 +189,8 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
         description="Print one JSON object per train-wreck chain: path, line, expression, hops.",
         epilog="Exit codes: 0 none found, 1 found, 2 bad input (missing path, unsupported file, no file parsed, bad flags).",
     )
-    parser.add_argument(
-        "paths",
-        nargs="+",
-        metavar="PATH",
-        help="source file, or directory searched recursively (.py, .ts, .tsx, .js, .jsx, .java, .kt, .kts)",
-    )
+    parser.add_argument("paths", nargs="+", metavar="PATH",
+                        help="source file, or directory searched recursively (.py, .ts, .tsx, .js, .jsx, .java, .kt, .kts)")
     return parser.parse_args(argv)
 
 

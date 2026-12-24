@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["tree-sitter-language-pack==1.22.1"]
+# dependencies = ["tree-sitter==0.26.0", "tree-sitter-language-pack==1.22.1"]
 # [tool.uv]
-# exclude-newer = "2026-11-01T00:00:00Z"
+# exclude-newer = "2026-12-01T00:00:00Z"
 # ///
 """Report functions that read several attributes of one foreign value — feature envy.
 
 Python is parsed with ast; TypeScript/JavaScript, Java, and Kotlin with tree-sitter
 (run those via uv, deps declared above). Source is parsed, never executed.
 """
-
 from __future__ import annotations
 
 import argparse
@@ -28,29 +27,16 @@ FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
 _MIN_ATTRS = 3
 _RECEIVERS = ("self", "cls")
 _LANGUAGES = {
-    ".ts": "typescript",
-    ".mts": "typescript",
-    ".cts": "typescript",
-    ".tsx": "tsx",
-    ".js": "tsx",
-    ".jsx": "tsx",
-    ".mjs": "tsx",
-    ".cjs": "tsx",
+    ".ts": "typescript", ".mts": "typescript", ".cts": "typescript",
+    ".tsx": "tsx", ".js": "tsx", ".jsx": "tsx", ".mjs": "tsx", ".cjs": "tsx",
     ".java": "java",
-    ".kt": "kotlin",
-    ".kts": "kotlin",
+    ".kt": "kotlin", ".kts": "kotlin",
 }
 _FAMILY = {"typescript": "ts", "tsx": "ts", "java": "java", "kotlin": "kotlin"}
 _SKIP_DIRS = {"node_modules", "dist", "build", "target", "out", "vendor", "coverage", "__pycache__"}
 _FUNCTIONS = {
-    "ts": {
-        "function_declaration",
-        "function_expression",
-        "generator_function_declaration",
-        "generator_function",
-        "method_definition",
-        "arrow_function",
-    },
+    "ts": {"function_declaration", "function_expression", "generator_function_declaration",
+           "generator_function", "method_definition", "arrow_function"},
     "java": {"method_declaration", "constructor_declaration"},
     "kotlin": {"function_declaration"},
 }
@@ -81,21 +67,13 @@ def find_envy(source: str, path: str) -> list[Finding]:
     >>> find_envy("def f(u):\\n    return u.a + u.b + u.c", "m.py")[0].target
     'u'
     """
-    functions = [
-        n
-        for n in ast.walk(ast.parse(source, filename=path))
-        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
-    ]
+    functions = [n for n in ast.walk(ast.parse(source, filename=path)) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
     findings: list[Finding] = []
     for fn in functions:
         params = _param_names(fn.args)
         hits: dict[str, set[str]] = {}
         for node in ast.walk(fn):
-            if (
-                isinstance(node, ast.Attribute)
-                and isinstance(node.value, ast.Name)
-                and node.value.id in params
-            ):
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in params:
                 hits.setdefault(node.value.id, set()).add(node.attr)
         for base, attrs in sorted(hits.items()):
             if len(attrs) >= _MIN_ATTRS:
@@ -115,11 +93,7 @@ def _ts_params(fn: Node) -> set[str]:
         return set()
     names: set[str] = set()
     for child in params.named_children:
-        pattern = (
-            child.child_by_field_name("pattern")
-            if child.type in {"required_parameter", "optional_parameter"}
-            else None
-        )
+        pattern = child.child_by_field_name("pattern") if child.type in {"required_parameter", "optional_parameter"} else None
         if pattern is not None and pattern.type == "identifier":
             names.add(node_text(pattern))
     return names
@@ -135,12 +109,7 @@ def _ts_hits(fn: Node, params: set[str]) -> dict[str, set[str]]:
             continue
         obj = node.child_by_field_name("object")
         prop = node.child_by_field_name("property")
-        if (
-            obj is not None
-            and obj.type == "identifier"
-            and node_text(obj) in params
-            and prop is not None
-        ):
+        if obj is not None and obj.type == "identifier" and node_text(obj) in params and prop is not None:
             hits.setdefault(node_text(obj), set()).add(node_text(prop))
     return hits
 
@@ -169,12 +138,7 @@ def _java_hits(fn: Node, params: set[str]) -> dict[str, set[str]]:
             obj, attr = node.child_by_field_name("object"), node.child_by_field_name("name")
         else:
             continue
-        if (
-            obj is not None
-            and obj.type == "identifier"
-            and node_text(obj) in params
-            and attr is not None
-        ):
+        if obj is not None and obj.type == "identifier" and node_text(obj) in params and attr is not None:
             hits.setdefault(node_text(obj), set()).add(node_text(attr))
     return hits
 
@@ -185,11 +149,7 @@ def _kotlin_params(fn: Node) -> set[str]:
         return set()
     names: set[str] = set()
     for child in params.named_children:
-        ident = (
-            next((c for c in child.named_children if c.type == "simple_identifier"), None)
-            if child.type == "parameter"
-            else None
-        )
+        ident = next((c for c in child.named_children if c.type == "simple_identifier"), None) if child.type == "parameter" else None
         if ident is not None:
             names.add(node_text(ident))
     return names
@@ -205,16 +165,8 @@ def _kotlin_hits(fn: Node, params: set[str]) -> dict[str, set[str]]:
             continue
         receiver = node.children[0]
         suffix = next((c for c in node.children if c.type == "navigation_suffix"), None)
-        ident = (
-            next((c for c in suffix.named_children if c.type == "simple_identifier"), None)
-            if suffix is not None
-            else None
-        )
-        if (
-            receiver.type == "simple_identifier"
-            and node_text(receiver) in params
-            and ident is not None
-        ):
+        ident = next((c for c in suffix.named_children if c.type == "simple_identifier"), None) if suffix is not None else None
+        if receiver.type == "simple_identifier" and node_text(receiver) in params and ident is not None:
             hits.setdefault(node_text(receiver), set()).add(node_text(ident))
     return hits
 
@@ -225,10 +177,7 @@ _HITS = {"ts": _ts_hits, "java": _java_hits, "kotlin": _kotlin_hits}
 
 def _function_name(node: Node, family: str) -> str:
     if family == "kotlin":
-        return next(
-            (node_text(c) for c in node.named_children if c.type == "simple_identifier"),
-            "<anonymous>",
-        )
+        return next((node_text(c) for c in node.named_children if c.type == "simple_identifier"), "<anonymous>")
     name = node.child_by_field_name("name")
     if name is not None:
         return node_text(name)
@@ -272,11 +221,7 @@ def find_envy_tree(source: bytes, path: str, grammar: str) -> list[Finding]:
             continue
         for base, attrs in sorted(_HITS[family](fn, params).items()):
             if len(attrs) >= _MIN_ATTRS:
-                findings.append(
-                    Finding(
-                        path, fn.start_point[0] + 1, _function_name(fn, family), base, sorted(attrs)
-                    )
-                )
+                findings.append(Finding(path, fn.start_point[0] + 1, _function_name(fn, family), base, sorted(attrs)))
     return findings
 
 
@@ -284,21 +229,14 @@ def source_files(target: Path) -> list[Path]:
     if target.is_file():
         if target.suffix != ".py" and target.suffix not in _LANGUAGES:
             raise FileNotFoundError(
-                f"{str(target)!r} has unsupported suffix {target.suffix!r}; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts"
-            )
+                f"{str(target)!r} has unsupported suffix {target.suffix!r}; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts")
         return [target]
     if not target.is_dir():
         raise FileNotFoundError(
-            f"{str(target)!r} is not a file or directory; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts or a directory"
-        )
-    return sorted(
-        p
-        for p in target.rglob("*")
-        if (p.suffix == ".py" or p.suffix in _LANGUAGES)
-        and not any(
-            part.startswith(".") or part in _SKIP_DIRS for part in p.relative_to(target).parts
-        )
-    )
+            f"{str(target)!r} is not a file or directory; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts or a directory")
+    return sorted(p for p in target.rglob("*")
+                  if (p.suffix == ".py" or p.suffix in _LANGUAGES)
+                  and not any(part.startswith(".") or part in _SKIP_DIRS for part in p.relative_to(target).parts))
 
 
 def _parse_args(argv: list[str]) -> argparse.Namespace:
@@ -307,12 +245,8 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
         description="Print one JSON object per envious function: path, line, name, target, attrs.",
         epilog="Exit codes: 0 none found, 1 found, 2 bad input (missing path, unsupported file, no file parsed, bad flags).",
     )
-    parser.add_argument(
-        "paths",
-        nargs="+",
-        metavar="PATH",
-        help="source file, or directory searched recursively (.py, .ts, .tsx, .js, .jsx, .java, .kt, .kts)",
-    )
+    parser.add_argument("paths", nargs="+", metavar="PATH",
+                        help="source file, or directory searched recursively (.py, .ts, .tsx, .js, .jsx, .java, .kt, .kts)")
     return parser.parse_args(argv)
 
 

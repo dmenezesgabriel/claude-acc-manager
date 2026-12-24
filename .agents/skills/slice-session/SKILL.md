@@ -10,16 +10,16 @@ You start each session with no memory of earlier ones. The repository's durable 
 
 ## 1. Orient in one call
 
-Run from this skill's root against the target repository:
+Run against the target repository (use `ekit` when installed via `engineering-kit`, or fall back to `python3 -I scripts/slice_orient.py <repo-root>` from this skill's root):
 
 ```bash
-python3 -I scripts/slice_orient.py <repo-root>
+ekit orient <repo-root>
 ```
 
 This returns one JSON object with the discovered layout (`docs/` or `maintainer/`), `git` status + recent commits, the `← next` backlog item, its PRD path, first unchecked task `T<n>`, referenced `ADR-NNNN` / `GAP-NNN` IDs, and warnings — without reading the entire backlog.
 
 - If `git.dirty` is true, inspect uncommitted work from the interrupted session before starting anything new.
-- Need to scan architectural decisions across many ADRs? Run `python3 -I scripts/slice_orient.py <repo-root> --adr-index --format markdown [--query <term>]` and open only the matching ADR(s).
+- Need to scan architectural decisions across many ADRs? Run `ekit adr-index <repo-root> --format markdown [--query <term>]` (or `python3 -I scripts/slice_orient.py <repo-root> --adr-index --format markdown`) and open only the matching ADR(s).
 - Read repo-specific build gates, host-resource limits, and test commands from `layout.architecture` (§2 Constraints / §10 Quality requirements) and `layout.backlog`. If the repo also has an `AGENTS.md` or `CLAUDE.md`, treat it as optional extra context — never require it.
 
 ## 2. Scope — one task per session

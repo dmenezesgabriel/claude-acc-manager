@@ -23,6 +23,9 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import cast
 
+# Single source of truth for the doc-layout config name; find_doc_drift.py keeps its own copy (skills stay standalone).
+CONFIG_FILE_NAME = ".engineering-kit.json"
+
 _UNESCAPED_PIPE = re.compile(r"(?<!\\)\|")
 _ITEM_ID = re.compile(r"^([A-Z]+-?\d+[a-z0-9]*)$")
 _ADR_NUM = re.compile(r"^(\d{4})-.*\.md$")
@@ -72,7 +75,7 @@ def _first_existing(root: Path, candidates: Sequence[str], *, expect_dir: bool) 
 
 
 def _load_config(root: Path) -> dict[str, object]:
-    config_path = root / ".agent-harness.json"
+    config_path = root / CONFIG_FILE_NAME
     if not config_path.is_file():
         return {}
     raw: object = json.loads(config_path.read_text(encoding="utf-8"))
@@ -103,7 +106,7 @@ def _configured_list(cfg: dict[str, object], key: str, default: tuple[str, ...])
 
 
 def discover_layout(root: Path) -> RepoLayout:
-    """Auto-discover doc framework paths under `root`, honoring `.agent-harness.json` overrides."""
+    """Auto-discover doc framework paths under `root`, honoring `.engineering-kit.json` overrides."""
     cfg = _load_config(root)
     backlog = _configured_path(root, cfg, "backlog") or _first_existing(
         root, ("docs/backlog.md", "maintainer/backlog.md"), expect_dir=False,
@@ -147,7 +150,7 @@ def _is_separator_row(cells: Sequence[str]) -> bool:
 
 def _header_columns(cells: Sequence[str]) -> tuple[int, int, int, bool] | None:
     names = [raw.strip("`* ").lower() for raw in cells]
-    id_col = next((i for i, n in enumerate(names) if n in {"id", "#", "milestone"}), None)
+    id_col = next((i for i, n in enumerate(names) if n in {"id", "#", "milestone", "slice"}), None)
     state_col = next((i for i, n in enumerate(names) if n in {"state", "status"}), None)
     if id_col is None or state_col is None:
         return None
@@ -185,13 +188,14 @@ def parse_backlog_items(markdown: str) -> list[BacklogItem]:
         if detected is not None:
             cols = detected
             continue
-        if cols is None or max(cols[0], cols[1], cols[2]) >= len(cells):
+        # Row identity needs only the ID and state cells, like find-doc-drift (ADR-0002); a short row has no summary.
+        if cols is None or max(cols[0], cols[2]) >= len(cells):
             continue
         item_id = _clean_item_id(cells[cols[0]], allow_label=cols[3])
         if item_id is None:
             continue
         state = cells[cols[2]]
-        summary = cells[cols[1]]
+        summary = cells[cols[1]] if cols[1] < len(cells) else ""
         if len(summary) > 240:
             summary = summary[:237].rstrip() + "..."
         norm_state = state.strip("`* ").lower()

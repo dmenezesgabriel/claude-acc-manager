@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["tree-sitter-language-pack==1.22.1"]
+# dependencies = ["tree-sitter==0.26.0", "tree-sitter-language-pack==1.22.1"]
 # [tool.uv]
-# exclude-newer = "2026-11-01T00:00:00Z"
+# exclude-newer = "2026-12-01T00:00:00Z"
 # ///
 """Report pass-through functions: bodies that only forward their own parameters to another call.
 
 Python is parsed with ast; TypeScript/JavaScript, Java, and Kotlin with tree-sitter
 (run those via uv, deps declared above). Source is parsed, never executed.
 """
-
 from __future__ import annotations
 
 import argparse
@@ -28,29 +27,16 @@ ArgShape = tuple[str, ...]
 FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
 _RECEIVERS = ("self", "cls")
 _LANGUAGES = {
-    ".ts": "typescript",
-    ".mts": "typescript",
-    ".cts": "typescript",
-    ".tsx": "tsx",
-    ".js": "tsx",
-    ".jsx": "tsx",
-    ".mjs": "tsx",
-    ".cjs": "tsx",
+    ".ts": "typescript", ".mts": "typescript", ".cts": "typescript",
+    ".tsx": "tsx", ".js": "tsx", ".jsx": "tsx", ".mjs": "tsx", ".cjs": "tsx",
     ".java": "java",
-    ".kt": "kotlin",
-    ".kts": "kotlin",
+    ".kt": "kotlin", ".kts": "kotlin",
 }
 _FAMILY = {"typescript": "ts", "tsx": "ts", "java": "java", "kotlin": "kotlin"}
 _SKIP_DIRS = {"node_modules", "dist", "build", "target", "out", "vendor", "coverage", "__pycache__"}
 _FUNCTIONS = {
-    "ts": {
-        "function_declaration",
-        "function_expression",
-        "generator_function_declaration",
-        "generator_function",
-        "method_definition",
-        "arrow_function",
-    },
+    "ts": {"function_declaration", "function_expression", "generator_function_declaration",
+           "generator_function", "method_definition", "arrow_function"},
     "java": {"method_declaration", "constructor_declaration"},
     "kotlin": {"function_declaration"},
 }
@@ -101,11 +87,7 @@ def _call_shape(call: ast.Call) -> list[ArgShape]:
 def _single_call(fn: FunctionNode) -> ast.Call | None:
     body = fn.body
     first = body[0] if body else None
-    if (
-        isinstance(first, ast.Expr)
-        and isinstance(first.value, ast.Constant)
-        and isinstance(first.value.value, str)
-    ):
+    if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
         body = body[1:]
     if len(body) != 1 or not isinstance(body[0], (ast.Return, ast.Expr)):
         return None
@@ -134,16 +116,8 @@ def find_pass_throughs(source: str, path: str) -> list[Finding]:
     >>> find_pass_throughs("def get(id):\\n    return repo.get(id)", "m.py")[0].callee
     'repo.get'
     """
-    functions = [
-        n
-        for n in ast.walk(ast.parse(source, filename=path))
-        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
-    ]
-    return [
-        Finding(path, fn.lineno, fn.name, callee)
-        for fn in functions
-        if (callee := _pass_through_callee(fn))
-    ]
+    functions = [n for n in ast.walk(ast.parse(source, filename=path)) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    return [Finding(path, fn.lineno, fn.name, callee) for fn in functions if (callee := _pass_through_callee(fn))]
 
 
 def node_text(node: Node) -> str:
@@ -158,11 +132,7 @@ def _ts_params(fn: Node) -> list[str]:
         return []
     names: list[str] = []
     for child in params.named_children:
-        pattern = (
-            child.child_by_field_name("pattern")
-            if child.type in {"required_parameter", "optional_parameter"}
-            else None
-        )
+        pattern = child.child_by_field_name("pattern") if child.type in {"required_parameter", "optional_parameter"} else None
         names.append(node_text(pattern) if pattern is not None else _UNKNOWN)
     return names
 
@@ -176,10 +146,7 @@ def _ts_call(fn: Node) -> Node | None:
     if body.type != "statement_block":
         return None
     statements = [c for c in body.named_children if c.type != "comment"]
-    if len(statements) != 1 or statements[0].type not in {
-        "return_statement",
-        "expression_statement",
-    }:
+    if len(statements) != 1 or statements[0].type not in {"return_statement", "expression_statement"}:
         return None
     inner = statements[0].named_children
     return inner[0] if len(inner) == 1 and inner[0].type == "call_expression" else None
@@ -219,10 +186,7 @@ def _java_call(fn: Node) -> Node | None:
     if body is None:
         return None
     statements = [c for c in body.named_children if c.type not in {"line_comment", "block_comment"}]
-    if len(statements) != 1 or statements[0].type not in {
-        "return_statement",
-        "expression_statement",
-    }:
+    if len(statements) != 1 or statements[0].type not in {"return_statement", "expression_statement"}:
         return None
     inner = statements[0].named_children
     return inner[0] if len(inner) == 1 and inner[0].type == "method_invocation" else None
@@ -251,11 +215,7 @@ def _kotlin_params(fn: Node) -> list[str]:
         return []
     names: list[str] = []
     for child in params.named_children:
-        ident = (
-            next((c for c in child.named_children if c.type == "simple_identifier"), None)
-            if child.type == "parameter"
-            else None
-        )
+        ident = next((c for c in child.named_children if c.type == "simple_identifier"), None) if child.type == "parameter" else None
         names.append(node_text(ident) if ident is not None else _UNKNOWN)
     return names
 
@@ -279,21 +239,13 @@ def _kotlin_call(fn: Node) -> Node | None:
 
 def _kotlin_args(call: Node) -> list[str]:
     suffix = next((c for c in call.children if c.type == "call_suffix"), None)
-    arguments = (
-        next((c for c in suffix.named_children if c.type == "value_arguments"), None)
-        if suffix is not None
-        else None
-    )
+    arguments = next((c for c in suffix.named_children if c.type == "value_arguments"), None) if suffix is not None else None
     if arguments is None:
         return []
     names: list[str] = []
     for value in arguments.named_children:
         inner = value.named_children
-        names.append(
-            node_text(inner[0])
-            if len(inner) == 1 and inner[0].type == "simple_identifier"
-            else _UNKNOWN
-        )
+        names.append(node_text(inner[0]) if len(inner) == 1 and inner[0].type == "simple_identifier" else _UNKNOWN)
     return names
 
 
@@ -336,10 +288,7 @@ def _tree_pass_through_callee(fn: Node, family: str) -> str | None:
 
 def _function_name(node: Node, family: str) -> str:
     if family == "kotlin":
-        return next(
-            (node_text(c) for c in node.named_children if c.type == "simple_identifier"),
-            "<anonymous>",
-        )
+        return next((node_text(c) for c in node.named_children if c.type == "simple_identifier"), "<anonymous>")
     name = node.child_by_field_name("name")
     if name is not None:
         return node_text(name)
@@ -380,9 +329,7 @@ def find_pass_throughs_tree(source: bytes, path: str, grammar: str) -> list[Find
     for fn in functions:
         callee = _tree_pass_through_callee(fn, family)
         if callee is not None:
-            findings.append(
-                Finding(path, fn.start_point[0] + 1, _function_name(fn, family), callee)
-            )
+            findings.append(Finding(path, fn.start_point[0] + 1, _function_name(fn, family), callee))
     return findings
 
 
@@ -390,21 +337,14 @@ def source_files(target: Path) -> list[Path]:
     if target.is_file():
         if target.suffix != ".py" and target.suffix not in _LANGUAGES:
             raise FileNotFoundError(
-                f"{str(target)!r} has unsupported suffix {target.suffix!r}; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts"
-            )
+                f"{str(target)!r} has unsupported suffix {target.suffix!r}; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts")
         return [target]
     if not target.is_dir():
         raise FileNotFoundError(
-            f"{str(target)!r} is not a file or directory; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts or a directory"
-        )
-    return sorted(
-        p
-        for p in target.rglob("*")
-        if (p.suffix == ".py" or p.suffix in _LANGUAGES)
-        and not any(
-            part.startswith(".") or part in _SKIP_DIRS for part in p.relative_to(target).parts
-        )
-    )
+            f"{str(target)!r} is not a file or directory; expected .py/.ts/.tsx/.js/.jsx/.java/.kt/.kts or a directory")
+    return sorted(p for p in target.rglob("*")
+                  if (p.suffix == ".py" or p.suffix in _LANGUAGES)
+                  and not any(part.startswith(".") or part in _SKIP_DIRS for part in p.relative_to(target).parts))
 
 
 def _parse_args(argv: list[str]) -> argparse.Namespace:
@@ -413,12 +353,8 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
         description="Print one JSON object per pass-through function: path, line, name, callee.",
         epilog="Exit codes: 0 none found, 1 found, 2 bad input (missing path, unsupported file, no file parsed, bad flags).",
     )
-    parser.add_argument(
-        "paths",
-        nargs="+",
-        metavar="PATH",
-        help="source file, or directory searched recursively (.py, .ts, .tsx, .js, .jsx, .java, .kt, .kts)",
-    )
+    parser.add_argument("paths", nargs="+", metavar="PATH",
+                        help="source file, or directory searched recursively (.py, .ts, .tsx, .js, .jsx, .java, .kt, .kts)")
     return parser.parse_args(argv)
 
 
