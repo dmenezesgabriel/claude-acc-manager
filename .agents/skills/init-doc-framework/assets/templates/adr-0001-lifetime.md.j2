@@ -1,0 +1,39 @@
+---
+status: accepted
+date: {{ date }}
+---
+
+# ADR-0001 — Split durable decisions from ephemeral build evidence
+
+## Context and Problem Statement
+
+Every clean session reads this repository's documentation to orient itself. Mixing lasting architectural reasoning with transient task notes, line-range citations, and build evidence causes documentation bloat, stale pointers, and unfindable decisions.
+
+## Decision Drivers
+
+- Architectural decisions must remain true and navigable years after implementation changes.
+- Build evidence is valuable while implementing a slice and rots rapidly afterwards.
+- Orientation cost scales with document size on every agent and human session.
+
+## Considered Options
+
+- One growing plan document holding decisions and build notes together
+- Living per-feature specifications maintained alongside code forever
+- Split by lifetime: durable MADR ADRs + arc42 architecture, ephemeral slice PRDs and research ledgers deleted on close
+
+## Decision Outcome
+
+Chosen option: "Split by lifetime", because each artifact is kept or discarded on its own merits.
+
+- **Durable** (`{{ adr_dir_rel }}/` and `{{ arch_rel }}`): decisions and system architecture. Cite only durable sources (`src/`, published specs, upstream URLs, other ADRs), never ephemeral PRDs, `evidence/<run>/`, or gitignored reference checkouts.
+- **Ephemeral** (`{{ prd_dir_rel }}/` and `{{ research_dir_rel }}/`): one slice PRD per active capability, written when picked up and deleted when the slice ships after promoting any lasting decision to a MADR ADR or standalone code comment; gap ledgers are deleted once every tracked gap is closed.
+
+### Consequences
+
+- Good, because durable docs stay concise, grep-friendly, and free of stale line ranges.
+- Good, because git history preserves deleted PRDs without taxing active context windows.
+- Bad, because recovering why a mechanism exists depends on writing clear ADRs at ship time.
+
+### Confirmation
+
+Enforced deterministically by `find-doc-drift` (`find_doc_drift.py . --min-severity error`).

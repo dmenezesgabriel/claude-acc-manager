@@ -1,0 +1,69 @@
+# {{ project }} — Backlog
+
+**Start here.** Entry point for every clean execution session.
+
+| Need | Read |
+| --- | --- |
+| What to work on next | this file — the single row marked `open ← next` |
+| How to build a slice | `{{ prd_dir_rel }}/SL-NNN-*.md`, written when picked up |
+| Starting a new PRD | copy [`_TEMPLATE.md`]({{ tmpl_link }}) |
+| Measured usability / quality gaps | [`research/gaps.md`]({{ gaps_link }}) — every `GAP-NNN` |
+{% if with_research -%}
+| Which reference repos have a feature | [`research/feature-census.md`]({{ census_link }}) |
+{% endif -%}
+| Why the system is shaped this way | [`architecture.md`]({{ arch_link }}) and [`adr/`]({{ adr_link }}/) |
+| Verification & quality gates | [`architecture.md`]({{ arch_link }}#10-quality-requirements) (§2 constraints, §10 gates) |
+
+## Finding things — grep, don't read
+
+Every doc is written to be grepped. IDs are unique tokens, facts sit on one line (no hard-wrapped paragraphs; one fact per table row), and file names are written in full.
+
+| To find | Run |
+| --- | --- |
+| The next slice | `grep -n "← next" {{ backlog_rel }}` |
+| Everything about one slice | `grep -rn "SL-001" {{ planning_root_rel }}/` |
+| Everything about one decision | `grep -rn "ADR-0001" {{ adr_dir_rel }}/ src/` |
+| Every open gap | `grep -o "GAP-[0-9]*" {{ gaps_rel }} \| sort -u` |
+| Unchecked tasks in a PRD | `grep -n "\[ \]" {{ prd_dir_rel }}/SL-NNN-*.md` |
+
+ID prefixes: `ADR-NNNN` decision · `SL-NNN` slice · `GAP-NNN` measured gap · `DEF-NNN` tracked defect or race · `R<n>` research session · `T<n>` task inside one PRD.
+
+## Rules
+
+- A **slice** is one user-visible capability crossing every needed layer, closed by a cold-start demo. Narrow the capability instead of cutting horizontally.
+- **Finish what we started.** Keep `← next` on at most one open row; never open a new milestone while an earlier one has an `open` or `partial` slice.
+- **Passing gates do not make a slice usable.** Record before/after measurements in the demo and track shipped-but-broken behavior as `GAP-NNN` rows in [`research/gaps.md`]({{ gaps_link }}).
+- A slice PRD is written when picked up and **deleted on ship** ([ADR-0001]({{ adr0001_link }})); promote lasting decisions into a MADR ADR or standalone code comment first.
+- Put gate measurements in the **commit body**, never in this ledger. Edit rows in place; never append dated correction blocks.
+{% if with_research -%}
+- Each slice PRD carries a fresh cross-repo check (`Who else implements this`, `Implementation inventory` with disk-verified `research_repos/` paths, and `Gap analysis`).
+{% endif %}
+## Phase 1 — Initial deliverable
+
+### Exit demo — phase acceptance criteria
+
+Run from a cold start against the real app before Phase 2 opens:
+
+1. Cold start the system cleanly and exercise the core vertical path end to end.
+2. Verify persistence, error handling, and documented quality budgets with measured outputs.
+
+### Milestones
+
+One line per milestone until broken into slices.
+
+| Milestone | Capability | State |
+| --- | --- | --- |
+| Foundations | Core vertical path, test/lint/doc gates, and initial architecture | open |
+
+### Active slices
+
+| ID | Capability | State |
+| --- | --- | --- |
+| SL-001 | Tracer-bullet vertical slice proving the core path end to end | **open ← next** |
+
+## Known debt
+
+Tracked `DEF-NNN` defects, flakes, or deliberate deferrals (closed rows are edited in place or removed when resolved).
+
+| Defect | Files | Owning slice |
+| --- | --- | --- |

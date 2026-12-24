@@ -1,6 +1,6 @@
 ## Docs map
 
-Start at **`maintainer/backlog.md`** — it routes everywhere else and names the next milestone to execute. A fresh agent session bootstraps via the human-triggered **`/next-task`** skill (`.agents/skills/next-task/SKILL.md`), which runs the orient → scope → PRD → TDD → close loop described below.
+Start at **`maintainer/backlog.md`** — it routes everywhere else and names the next milestone to execute. A fresh agent session bootstraps via the **`/next-task`** skill (`.agents/skills/next-task/SKILL.md`), typed by a human or sent by the maintainer's local autopilot loop, which runs the orient → scope → PRD → TDD → close loop described below. The engineering skills it routes to (`engineering-mode`, `principle-*`, `find-*`, `tdd`) are third-party, from `dmenezesgabriel/engineering-kit`, pinned in `skills-lock.json`: refresh with `npx skills update`, never edit them here.
 
 | Kind | Where | Lifetime |
 | --- | --- | --- |

@@ -21,8 +21,15 @@ mutants/
 # External reference material — read-only and untracked (ADR-0001)
 research_repos/
 
-# Editor/agent local settings — never committed
+# Editor/agent local settings — never committed. Skill links in .claude/skills and
+# .devin/skills point into the committed .agents/skills (restore: `npx skills install`).
 .claude/
+.devin/
+
+# autopilot loop: its workflow, session prompt and run dir are local to this host
+autopilot.yaml
+autopilot-prompt.md
+.autopilot-run/
 
 # Environment
 .env
