@@ -165,17 +165,20 @@ ignore = ["DEP004"]
 # format enforced by the conventional-pre-commit hook), bumps the static
 # pyproject version, and commits the release; `cam --version` follows via
 # importlib.metadata (src/claude_acc_manager/__init__.py) — no code change.
-# commit_message must stay conventional: the commit-msg hook runs on PSR's
-# local commit too, and PSR's default message ("{version}\n\nAutomatically
-# generated…") would be rejected. The build_command runs where uv already
-# lives (the maintainer's PATH) — the relock keeps uv.lock from going stale
-# the moment the version bumps, and git add stages it into the release commit.
+# commit_message must stay conventional and carry the leading `v`: the
+# commit-msg hook runs on PSR's local commit too, and PSR's default message
+# ("{version}\n\nAutomatically generated…") would be rejected, while the
+# upstream release-tag workflow only tags subjects matching
+# `chore(release): vX.Y.Z` (any other subject warns and exits 0). The
+# build_command runs where uv already lives (the maintainer's PATH) — the
+# relock keeps uv.lock from going stale the moment the version bumps, and git
+# add stages it into the release commit.
 # CI never pushes to main (the ruleset requires the nine checks on every
 # commit); pushing the v{version} tag triggers .github/workflows/release.yml.
 [tool.semantic_release]
 version_toml = ["pyproject.toml:project.version"]
 tag_format = "v{version}"
-commit_message = "chore(release): {version}"
+commit_message = "chore(release): v{version}"
 build_command = """
   uv lock --upgrade-package "$PACKAGE_NAME"
   git add uv.lock
