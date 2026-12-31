@@ -30,6 +30,12 @@ updates:
       all:
         patterns:
           - "*"
+        # Gate tools get their own PR: a new mutmut can change verdicts and
+        # ruff needs a matching ruff-pre-commit rev, so neither may hold the
+        # rest of the group back.
+        exclude-patterns:
+          - "mutmut"
+          - "ruff"
 
   - package-ecosystem: pre-commit
     directory: /
