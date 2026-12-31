@@ -22,15 +22,15 @@ dev = [
     "actionlint-py>=1.7.12.25",
     "bandit==1.9.4",
     "deptry==0.25.1",
-    "import-linter==2.15",
+    "import-linter==2.18",
     "mutmut==3.10.0",
     "pip-audit>=2.10.1",
-    "pre-commit==4.6.2",
+    "pre-commit==4.7.0",
     "pyright==1.1.414",
-    "pytest==9.1.1",
-    "pytest-asyncio==1.4.0",
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
-    "pytest-xdist[psutil]==3.8.0",
+    "pytest-xdist[psutil]==3.9.0",
     # Release toolchain, locked: uvx would resolve psr's ~80 transitive deps
     # fresh per cold CI run — a broken/hostile upstream dep release would
     # silently change the unattended release machinery. uv.lock pins the
@@ -41,7 +41,7 @@ dev = [
     # actionlint runs shellcheck on run: scripts when it finds it on PATH —
     # in the venv bin, so local and CI lint identically (SC1007 passed
     # locally / failed CI before this, 2026-10-13).
-    "shellcheck-py==0.11.0.1",
+    "shellcheck-py==0.12.0.1",
     "vulture==2.16",
     "xenon==0.9.3",
     "zizmor>=1.30.1",
@@ -80,6 +80,9 @@ addopts = "-q --tb=short -m 'not integration' --import-mode=importlib"
 # Textual Pilot tests are plain ``async def`` — auto mode collects them
 # without per-class marks, and sync tests in the same module stay unmarked.
 asyncio_mode = "auto"
+# Preserve pytest-asyncio 1.4 behavior (async fixtures inherit their fixture
+# scope) instead of the deprecated unset default; the suite has no async fixtures.
+asyncio_default_fixture_loop_scope = "fixture-scope"
 markers = [
     "integration: hits real Anthropic API — run explicitly with -m integration",
 ]
@@ -236,7 +239,7 @@ name = "accounts infrastructure imports domain and ports only"
 type = "forbidden"
 source_modules = ["claude_acc_manager.accounts.infrastructure"]
 forbidden_modules = ["claude_acc_manager.accounts.application"]
-ignore_imports = [
+ignored_imports = [
     "claude_acc_manager.accounts.infrastructure.active_slot -> claude_acc_manager.accounts.application.ports",
     "claude_acc_manager.accounts.infrastructure.file_account_store -> claude_acc_manager.accounts.application.ports",
     "claude_acc_manager.accounts.infrastructure.claude_locks -> claude_acc_manager.accounts.application.ports",
@@ -256,7 +259,7 @@ name = "accounts use cases import domain and ports only"
 type = "forbidden"
 source_modules = ["claude_acc_manager.accounts.application.use_cases"]
 forbidden_modules = ["claude_acc_manager.accounts.infrastructure"]
-ignore_imports = [
+ignored_imports = [
     "claude_acc_manager.accounts.application.use_cases.* -> claude_acc_manager.accounts.application.ports",
 ]
 
@@ -296,7 +299,7 @@ name = "settings infrastructure imports domain and ports only"
 type = "forbidden"
 source_modules = ["claude_acc_manager.settings.infrastructure"]
 forbidden_modules = ["claude_acc_manager.settings.application"]
-ignore_imports = [
+ignored_imports = [
     "claude_acc_manager.settings.infrastructure.file_settings -> claude_acc_manager.settings.application.ports",
 ]
 
@@ -320,7 +323,7 @@ name = "auto infrastructure imports domain and ports only"
 type = "forbidden"
 source_modules = ["claude_acc_manager.auto.infrastructure"]
 forbidden_modules = ["claude_acc_manager.auto.application"]
-ignore_imports = [
+ignored_imports = [
     "claude_acc_manager.auto.infrastructure.file_auto_state -> claude_acc_manager.auto.application.ports",
 ]
 
@@ -344,7 +347,7 @@ name = "usage use cases import domain and ports only"
 type = "forbidden"
 source_modules = ["claude_acc_manager.usage.application.use_cases"]
 forbidden_modules = ["claude_acc_manager.usage.infrastructure"]
-ignore_imports = [
+ignored_imports = [
     "claude_acc_manager.usage.application.use_cases.* -> claude_acc_manager.usage.application.ports",
 ]
 
@@ -353,7 +356,7 @@ name = "usage infrastructure imports domain and ports only"
 type = "forbidden"
 source_modules = ["claude_acc_manager.usage.infrastructure"]
 forbidden_modules = ["claude_acc_manager.usage.application"]
-ignore_imports = [
+ignored_imports = [
     "claude_acc_manager.usage.infrastructure.http_transport -> claude_acc_manager.usage.application.ports",
     "claude_acc_manager.usage.infrastructure.anthropic_oauth -> claude_acc_manager.usage.application.ports",
     "claude_acc_manager.usage.infrastructure.epoch_system_clock -> claude_acc_manager.usage.application.ports",
@@ -381,7 +384,7 @@ name = "update infrastructure imports domain and ports only"
 type = "forbidden"
 source_modules = ["claude_acc_manager.update.infrastructure"]
 forbidden_modules = ["claude_acc_manager.update.application"]
-ignore_imports = [
+ignored_imports = [
     "claude_acc_manager.update.infrastructure.pypi_release_feed -> claude_acc_manager.update.application.ports",
     "claude_acc_manager.update.infrastructure.file_update_cache -> claude_acc_manager.update.application.ports",
     "claude_acc_manager.update.infrastructure.subprocess_upgrade_runner -> claude_acc_manager.update.application.ports",
