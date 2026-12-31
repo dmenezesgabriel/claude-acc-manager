@@ -23,7 +23,7 @@ dev = [
     "bandit==1.9.4",
     "deptry==0.25.1",
     "import-linter==2.15",
-    "mutmut==3.8.0",
+    "mutmut==3.10.0",
     "pip-audit>=2.10.1",
     "pre-commit==4.6.2",
     "pyright==1.1.414",
@@ -127,6 +127,13 @@ pytest_add_cli_args_test_selection = ["test/unit"]
 # exercised hermetically (docs/architecture.md §8). build_use_cases is still covered for real
 # by test/unit/test_main.py; only the un-mutatable entrypoint is excluded here.
 do_not_mutate = ["src/claude_acc_manager/__main__.py"]
+# mutmut 3.10 watches pyproject.toml/uv.lock, which change on every release;
+# exclude them (the old cache key ignored both) and watch the test support/
+# fixture inputs its per-file test tracking misses (conftest.py is watched).
+on_dependency_change = "rerun"
+use_git_change_detection = false
+cache_invalidation_exclude = ["pyproject.toml", "uv.lock"]
+cache_invalidation_files = ["test/support/**/*.py", "test/**/fixtures/*"]
 
 [tool.vulture]
 min_confidence = 80
