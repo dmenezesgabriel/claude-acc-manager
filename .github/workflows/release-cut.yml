@@ -5,15 +5,16 @@ name: Release cut
 # changed is who runs it and where. On every main push (and on demand) this
 # workflow re-cuts the standing release/next branch and its PR, so a release
 # PR is always current. Auto-merge lands it once the nine required checks
-# pass; release-tag.yml then tags the merge commit.
+# pass; release-tag.yml then tags the merge commit (its parser requires the
+# subject `chore(release): vX.Y.Z`, matching pyproject's commit_message).
 #
 # Why a GitHub App, not GITHUB_TOKEN: events authored by GITHUB_TOKEN never
 # trigger new workflow runs — a bot-pushed branch would get zero check runs
 # and stay unmergeable under the required-checks ruleset, a bot-armed
 # auto-merge would suppress the main-branch CI run, and a bot-pushed tag
 # would not fire release.yml. The app token is a real actor, so every event
-# fires normally. Missing credentials (a fork, an unconfigured repo) degrade
-# to a warning, never a red run — ai-usagebar's AUR_SSH_KEY pattern.
+# fires normally. The fork guard below keeps forks out of this machinery, so
+# missing credentials on the canonical repo fail the run loudly.
 on:
   push:
     branches: [main]
@@ -43,25 +44,23 @@ jobs:
     permissions:
       contents: read
     steps:
-      # create-github-app-token errors on empty inputs, so presence is
-      # checked first — the run stays green-but-idle until the credential
-      # pair (client-id var + private-key secret) exists.
+      # The fork guard excludes forks, so an absent credential pair on the
+      # canonical repo means release cutting is broken here — fail loudly
+      # instead of staying green-but-idle.
       - name: App credentials configured?
         id: preflight
         env:
           CAM_APP_ID: ${{ vars.CAM_RELEASE_CLIENT_ID }}
           CAM_APP_KEY: ${{ secrets.CAM_RELEASE_APP_PRIVATE_KEY }}
         run: |
+          set -euo pipefail
           if [ -z "$CAM_APP_ID" ] || [ -z "$CAM_APP_KEY" ]; then
-            echo "::warning::CAM_RELEASE_CLIENT_ID / CAM_RELEASE_APP_PRIVATE_KEY not set — skipping release cut"
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "::error::CAM_RELEASE_CLIENT_ID and CAM_RELEASE_APP_PRIVATE_KEY must both be set for release cutting"
+            exit 1
           fi
 
       - id: app
-        if: steps.preflight.outputs.configured == 'true'
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.CAM_RELEASE_CLIENT_ID }}
           private-key: ${{ secrets.CAM_RELEASE_APP_PRIVATE_KEY }}
@@ -71,7 +70,6 @@ jobs:
           permission-pull-requests: write
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.preflight.outputs.configured == 'true'
         with:
           token: ${{ steps.app.outputs.token }}
           persist-credentials: false
@@ -80,7 +78,6 @@ jobs:
           fetch-depth: 0
 
       - uses: dmenezesgabriel/reusable-actions/actions/setup-uv@bf6118f25ae70ed93ab9719a26fbd9018d9b6767 # v0.2.0
-        if: steps.preflight.outputs.configured == 'true'
         with:
           # This job only needs the uv binary (`uv run semantic-release`
           # resolves its own env), so skip the sync the composite does by default.
@@ -88,27 +85,76 @@ jobs:
 
       - name: Rebuild release/next with the next version's release commit
         id: cut
-        if: steps.preflight.outputs.configured == 'true'
         env:
           APP_TOKEN: ${{ steps.app.outputs.token }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           set -euo pipefail
-          git fetch origin main release/next 2>/dev/null || git fetch origin main
 
-          NEXT="$(uv run semantic-release version --print 2>/dev/null | grep -m1 -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true)"
-          # --print still echoes the current version when nothing is
-          # bumpable ("No release will be made") — the decisive check is
-          # whether that tag already exists, matching psr's own logic.
-          # NEXT == the version on main means the release commit just landed
-          # and this push is its self-trigger: the tag push (release-tag.yml)
-          # can still be in flight, so the tag check alone would rebuild an
-          # already-merged release (observed on run 38482737598).
+          # A missing release/next is normal before the first cut; probe it
+          # explicitly instead of discarding stderr from a combined fetch, so
+          # real fetch/query errors still fail the step.
+          git fetch origin main
+          PROBE_RC=0
+          git ls-remote --exit-code --heads origin release/next >/dev/null || PROBE_RC=$?
+          if [ "$PROBE_RC" -eq 0 ]; then
+            git fetch origin release/next
+          elif [ "$PROBE_RC" -ne 2 ]; then
+            echo "::error::git ls-remote failed checking origin/release/next (exit ${PROBE_RC})"
+            exit 1
+          fi
+
           CURRENT="$(grep -m1 '^version' pyproject.toml | cut -d'"' -f2)"
-          if [ -z "$NEXT" ] || [ "$NEXT" = "$CURRENT" ] \
+
+          # Release health check, before semantic-release or any cut: if the
+          # version on main has no remote v<version> tag, a later feat: commit
+          # would compute a higher NEXT, cut it, and strand this version for
+          # good (the v1.2.4 incident). Right after a release PR merges,
+          # release-tag runs in parallel (measured 7-12 s job, 11-15 s run),
+          # so wait a bounded 60 s for the tag to appear.
+          TAG_WAIT_SECONDS="${RELEASE_TAG_WAIT_SECONDS:-60}"
+          TAG_RETRY_DELAY="${RELEASE_TAG_RETRY_DELAY:-5}"
+          TAG_DEADLINE=$((SECONDS + TAG_WAIT_SECONDS))
+          while true; do
+            TAG_RC=0
+            git ls-remote --exit-code --tags origin "refs/tags/v${CURRENT}" >/dev/null || TAG_RC=$?
+            if [ "$TAG_RC" -eq 0 ]; then
+              break
+            fi
+            if [ "$TAG_RC" -ne 2 ]; then
+              echo "::error::git ls-remote failed checking tag v${CURRENT} (exit ${TAG_RC})"
+              exit 1
+            fi
+            if [ "$SECONDS" -ge "$TAG_DEADLINE" ]; then
+              echo "::error::version ${CURRENT} on main has no tag v${CURRENT} on origin after ${TAG_WAIT_SECONDS}s — release pipeline is stalled"
+              exit 1
+            fi
+            sleep "$TAG_RETRY_DELAY"
+          done
+
+          # semantic-release prints the next version to stdout and diagnostics
+          # on stderr; a non-zero exit is a real failure. Nothing bumpable is
+          # exit 0 with the current version on stdout and "No release will be
+          # made, ... has already been released!" on stderr — handled below
+          # via NEXT == CURRENT, with the tag already verified above.
+          PSR_OUT=""
+          if ! PSR_OUT="$(uv run semantic-release version --print)"; then
+            echo "::error::semantic-release version --print failed"
+            exit 1
+          fi
+          if [[ ! "$PSR_OUT" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::semantic-release produced no version: ${PSR_OUT:-<empty>}"
+            exit 1
+          fi
+          NEXT="$PSR_OUT"
+
+          # NEXT == the version on main means the release commit just landed
+          # and this push is its self-trigger; the tag check covers an already
+          # released NEXT (observed on run 38482737598).
+          if [ "$NEXT" = "$CURRENT" ] \
             || git rev-parse -q --verify "refs/tags/v$NEXT" >/dev/null 2>&1; then
-            echo "nothing to release (next=${NEXT:-none}; current=${CURRENT})"
+            echo "nothing to release (next=${NEXT}; current=${CURRENT})"
             echo "next=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -137,7 +183,7 @@ jobs:
           git push --force-with-lease origin release/next
 
       - name: Open or refresh the standing release PR, then arm auto-merge
-        if: steps.preflight.outputs.configured == 'true' && steps.cut.outputs.next != ''
+        if: steps.cut.outputs.next != ''
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           NEXT: ${{ steps.cut.outputs.next }}
