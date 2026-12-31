@@ -83,7 +83,10 @@ jobs:
         run: |
           set -euo pipefail
           version="${RELEASE_TAG#v}"
-          printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' \
+          # Here-string/process-substitution inputs, not pipes: grep -q exits
+          # at the first match, which would SIGPIPE the writer and fail under
+          # pipefail (SC2337).
+          grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' <<< "$version" \
             || { echo "::error::'$RELEASE_TAG' is not a vX.Y.Z tag"; exit 1; }
           git rev-parse -q --verify "refs/tags/$RELEASE_TAG" >/dev/null \
             || { echo "::error::tag '$RELEASE_TAG' does not exist"; exit 1; }
@@ -93,7 +96,7 @@ jobs:
             || { echo "::error::tag '$RELEASE_TAG' does not point to a commit on main"; exit 1; }
           grep -Fqx "version = \"$version\"" pyproject.toml \
             || { echo "::error::pyproject.toml version is not $version"; exit 1; }
-          grep -A1 -F 'name = "claude-acc-manager"' uv.lock | grep -Fqx "version = \"$version\"" \
+          grep -Fqx "version = \"$version\"" < <(grep -A1 -F 'name = "claude-acc-manager"' uv.lock) \
             || { echo "::error::uv.lock version is not $version"; exit 1; }
 
       - name: Build dists
