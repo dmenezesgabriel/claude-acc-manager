@@ -14,13 +14,14 @@ import sys
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "release-cut.yml"
+FakeToolSetting = str | int | list[str]
+
 TAGGER_SUBJECT_RE = re.compile(
     r"^chore\(release\):\s*(v[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.]+)?)$"
 )
@@ -93,8 +94,8 @@ if __name__ == "__main__":
 """
 
 
-def _default_config(**overrides: Any) -> dict[str, Any]:
-    config: dict[str, Any] = {
+def _default_config(**overrides: FakeToolSetting) -> dict[str, FakeToolSetting]:
+    config: dict[str, FakeToolSetting] = {
         "uv_print_stdout": "1.2.5\n",
         "uv_print_stderr": "",
         "uv_print_exit": 0,
@@ -140,7 +141,7 @@ class CutSandbox:
     polls_path: Path
     github_output: Path
 
-    def configure(self, **config: Any) -> None:
+    def configure(self, **config: FakeToolSetting) -> None:
         self.config_path.write_text(json.dumps(_default_config(**config)), encoding="utf-8")
 
     def run_step(self, step_id: str, extra_env: dict[str, str] | None = None) -> WorkflowRun:
