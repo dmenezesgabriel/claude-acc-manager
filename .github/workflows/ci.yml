@@ -15,19 +15,26 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # Not a second CI run: only the restore-only refresh-mutants-cache job runs
+  # on this trigger, every 3 days to leave margin under GitHub's 7-day idle
+  # cache eviction (an exact weekly cron has none).
+  schedule:
+    - cron: "17 4 */3 * *"
 
 # Default-deny: a job inherits {} unless it re-declares scopes. Every job
 # needs at least `contents: read` — a zero-scope GITHUB_TOKEN cannot even
 # clone the repo (checkout 404s on private, and reads stay token-scoped).
 permissions: {}
 
-# Sha-keyed so consecutive main pushes never cancel each other — a ref-keyed
-# group would kill the in-flight main run and lose its coverage signal and
-# mutmut cache banking. PR pushes share the pull_request.number key, so a
-# fresh push still cancels a stale PR run.
+# PR pushes share the pull_request.number key with cancel-in-progress, so a
+# fresh push still cancels a stale PR run. Non-PR runs (main push, dispatch,
+# schedule) get a run_id group and never cancel each other. Push gate runs are
+# serialized by the gate job's own concurrency below instead of here, so the
+# test matrix is not delayed and a second push waits for the first gate to
+# finish and save its mutants cache rather than running cold.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # Every uv invocation must verify the lockfile, never silently relock.
@@ -36,10 +43,23 @@ env:
 jobs:
   gate:
     name: gate
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
       contents: read
+    # Serialize push gate runs per ref without cancelling an in-flight run, so
+    # a second main push waits for the first gate to save its cache instead of
+    # running cold. Only push events share the group: pull_request (cancelled
+    # at workflow level above), workflow_dispatch and schedule runs get a
+    # run_id group so different events never cancel or replace each other's
+    # gate. Job-level only: the test matrix starts immediately while a queued
+    # push gate waits for the previous cache save. GitHub keeps one running
+    # and one pending per group, so a rapid middle push can replace the older
+    # pending gate; `queue: max` would keep up to 100 pending, but pinned
+    # actionlint 1.7.12 rejects the key, so that waits for an actionlint bump.
+    concurrency:
+      group: ${{ github.workflow }}-gate-${{ github.ref }}-${{ github.event_name == 'push' && 'push' || github.run_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,6 +67,11 @@ jobs:
 
       - uses: dmenezesgabriel/reusable-actions/actions/setup-uv@bf6118f25ae70ed93ab9719a26fbd9018d9b6767 # v0.2.0
         with:
+          # Explicit "3.12" keeps this job's uv cache key suffix identical to
+          # the test (3.12) matrix leg — one copy per lock hash instead of a
+          # separate 3.12.3 key. It sets UV_PYTHON the same way the matrix leg
+          # does, which still selects the repo's 3.12 interpreter.
+          python-version: "3.12"
           enable-cache: "true"
 
       # mutants/ is mutmut's workdir: it doubles as the incremental cache,
@@ -84,8 +109,37 @@ jobs:
           path: mutants/
           key: mutants-t${{ steps.testhash.outputs.hash }}-${{ github.run_id }}
 
+  # Restoring refreshes GitHub's last_accessed_at, which is what keeps the
+  # main mutants cache from being evicted after 7 idle days. Restore-only, so
+  # no new duplicate cache entry is created and the cost is ~5 s of runner
+  # time instead of a full ~5 min gate (plus matrix) every run. Still
+  # uncovered: public-repo schedules are disabled after 60 days with no
+  # repository activity, and if main has no cache yet the refresh misses.
+  refresh-mutants-cache:
+    name: refresh mutants cache
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compute test-tree hash for the mutants cache key
+        id: testhash
+        run: echo "hash=$(git rev-parse HEAD:test)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: mutants/
+          key: mutants-t${{ steps.testhash.outputs.hash }}-${{ github.run_id }}
+          restore-keys: mutants-t${{ steps.testhash.outputs.hash }}-
+
   test:
     name: test (${{ matrix.python-version }})
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
