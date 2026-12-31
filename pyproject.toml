@@ -165,12 +165,13 @@ ignore = ["DEP004"]
 # format enforced by the conventional-pre-commit hook), bumps the static
 # pyproject version, and commits the release; `cam --version` follows via
 # importlib.metadata (src/claude_acc_manager/__init__.py) — no code change.
-# commit_message must stay conventional and carry the leading `v`: the
-# commit-msg hook runs on PSR's local commit too, and PSR's default message
-# ("{version}\n\nAutomatically generated…") would be rejected, while the
-# upstream release-tag workflow only tags subjects matching
-# `chore(release): vX.Y.Z` (any other subject warns and exits 0). The
-# build_command runs where uv already lives (the maintainer's PATH) — the
+# commit_message must stay conventional: the commit-msg hook runs on PSR's
+# local commit too, and PSR's default message ("{version}\n\nAutomatically
+# generated…") would be rejected. The leading `v` matches tag_format, and
+# the upstream release-tag workflow accepts `chore(release): X.Y.Z` or
+# `chore(release): vX.Y.Z` (with an optional squash `(#N)` suffix); it fails on
+# any other subject, missing credentials, or a tag already at another commit.
+# The build_command runs where uv already lives (the maintainer's PATH) — the
 # relock keeps uv.lock from going stale the moment the version bumps, and git
 # add stages it into the release commit.
 # CI never pushes to main (the ruleset requires the nine checks on every
