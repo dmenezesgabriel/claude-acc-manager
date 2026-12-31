@@ -35,7 +35,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: dmenezesgabriel/reusable-actions/actions/setup-uv@bf6118f25ae70ed93ab9719a26fbd9018d9b6767 # v0.2.0
+      - uses: dmenezesgabriel/reusable-actions/actions/setup-uv@118ddf90db1f678a17760a272999e3d93cadea61 # v0.3.0
         with:
           # Docs has no uv cache (setup-uv defaults enable-cache to false), but
           # passing 3.12 explicitly sets UV_PYTHON the same way gate and the
@@ -62,4 +62,4 @@ jobs:
     permissions:
       pages: write # deploy to Pages
       id-token: write # OIDC proof for deploy-pages
-    uses: dmenezesgabriel/reusable-actions/.github/workflows/pages-deploy.yml@bf6118f25ae70ed93ab9719a26fbd9018d9b6767 # v0.2.0
+    uses: dmenezesgabriel/reusable-actions/.github/workflows/pages-deploy.yml@118ddf90db1f678a17760a272999e3d93cadea61 # v0.3.0
